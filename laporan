@@ -41,7 +41,7 @@ show_help() {
     echo -e "  ./laporan <perintah> [opsi]"
     echo -e "  laporan <perintah> [opsi]"
     echo ""
-    echo -e "${BOLD}${CYAN}1. KOMPILASI & PRATINJAU:${NC}"
+    echo -e "${BOLD}${CYAN}KOMPILASI & PRATINJAU:${NC}"
     echo -e "  ${GREEN}build${NC}               Kompilasi PDF dan DOCX sekaligus"
     echo -e "  ${GREEN}pdf${NC}                 Kompilasi dokumen PDF via Typst engine"
     echo -e "  ${GREEN}docx${NC}                Kompilasi dokumen Microsoft Word (.docx)"
@@ -49,14 +49,14 @@ show_help() {
     echo -e "  ${GREEN}watch${NC}               Pantau perubahan berkas dan auto-rebuild live"
     echo -e "  ${GREEN}clean${NC}               Bersihkan berkas keluaran dan direktori temporer"
     echo ""
-    echo -e "${BOLD}${CYAN}2. DIAGNOSTIK & KUALITAS AKADEMIK:${NC}"
+    echo -e "${BOLD}${CYAN}DIAGNOSTIK & KUALITAS AKADEMIK:${NC}"
     echo -e "  ${GREEN}doctor${NC} | ${GREEN}check${NC}      Audit kesehatan dokumen (gambar, sitasi, sintaks)"
     echo -e "  ${GREEN}audit${NC}               Tinjau heuristik variasi dan pola tulisan"
     echo -e "  ${GREEN}citations verify${NC}    Verifikasi keabsahan tautan DOI via Crossref API"
     echo -e "  ${GREEN}stats${NC}               Analisis statistik kata, bab, dan estimasi halaman"
     echo -e "  ${GREEN}test${NC}                Jalankan automated test suite (test.sh)"
     echo ""
-    echo -e "${BOLD}${CYAN}3. MANAJEMEN PROYEK & PRESET:${NC}"
+    echo -e "${BOLD}${CYAN}MANAJEMEN PROYEK & PRESET:${NC}"
     echo -e "  ${GREEN}init${NC}                Inisialisasi template dokumen laporan di folder aktif"
     echo -e "  ${GREEN}import${NC}              Konversi berkas (DOCX, PDF, PPTX, XLSX) ke Markdown"
     echo -e "  ${GREEN}preset list${NC}         Tampilkan seluruh 14 preset kampus & jurnal"
@@ -65,7 +65,7 @@ show_help() {
     echo -e "  ${GREEN}preset diff <id>${NC}    Bandingkan konfigurasi metadata lokal dengan preset"
     echo -e "  ${GREEN}bundle${NC}              Kemas laporan (PDF, DOCX, MD) menjadi arsip zip rilis"
     echo ""
-    echo -e "${BOLD}${CYAN}4. INTEGRASI AI AGENT & LINGKUNGAN:${NC}"
+    echo -e "${BOLD}${CYAN}INTEGRASI AI AGENT & LINGKUNGAN:${NC}"
     echo -e "  ${GREEN}mcp${NC}                 Jalankan native MCP Server untuk AI Agent"
     echo -e "  ${GREEN}sync-skills${NC}         Sinkronkan MCP & skills ke Antigravity, Claude, OpenCode"
     echo -e "  ${GREEN}setup${NC}               Pasang dependensi otomatis (Linux, macOS, Nix, Docker)"
@@ -466,15 +466,15 @@ cmd_watch() {
 }
 
 cmd_stats() {
-    python3 "$SCRIPT_DIR/scripts/report-stats.py" "$TARGET_DIR"
+    python3 "$SCRIPT_DIR/scripts/report-stats.py" "$TARGET_DIR" "$@"
 }
 
 cmd_doctor() {
-    python3 "$SCRIPT_DIR/scripts/report-doctor.py" "$TARGET_DIR"
+    python3 "$SCRIPT_DIR/scripts/report-doctor.py" "$TARGET_DIR" "$@"
 }
 
 cmd_bundle() {
-    python3 "$SCRIPT_DIR/scripts/bundle.py" "$TARGET_DIR"
+    python3 "$SCRIPT_DIR/scripts/bundle.py" "$TARGET_DIR" "$@"
 }
 
 cmd_audit() {
@@ -496,6 +496,12 @@ cmd_citations() {
     else
         echo "Penggunaan: ./laporan citations verify [--bib path/to/references.bib]"
     fi
+}
+
+cmd_import() {
+    local py_bin="python3"
+    command -v python3 >/dev/null 2>&1 || py_bin="python"
+    "$py_bin" "$SCRIPT_DIR/scripts/ingest.py" "$@"
 }
 
 case "${1:-help}" in
@@ -520,7 +526,8 @@ case "${1:-help}" in
         cmd_preset "$@"
         ;;
     stats)
-        cmd_stats
+        shift
+        cmd_stats "$@"
         ;;
     audit|forensics)
         shift
@@ -531,10 +538,12 @@ case "${1:-help}" in
         cmd_citations "$@"
         ;;
     doctor)
-        cmd_doctor
+        shift
+        cmd_doctor "$@"
         ;;
     bundle)
-        cmd_bundle
+        shift
+        cmd_bundle "$@"
         ;;
     setup)
         bash "$SCRIPT_DIR/scripts/setup-deps.sh"
@@ -586,7 +595,8 @@ case "${1:-help}" in
         fi
         ;;
     check)
-        cmd_check
+        shift
+        cmd_doctor "$@"
         ;;
     test)
         cmd_test

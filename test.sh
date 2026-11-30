@@ -621,11 +621,14 @@ else
   fail "CLI router belum mendukung perintah import"
 fi
 
-if ./laporan help | grep -q "import"; then
-  pass "laporan (Bash) mendukung perintah import"
+IMPORT_OUT="/tmp/laporan-test-import-$$.md"
+rm -f "$IMPORT_OUT"
+if ./laporan import "$DOCX_FILE" -o "$IMPORT_OUT" >/dev/null 2>&1 && [ -s "$IMPORT_OUT" ]; then
+  pass "laporan (Bash) berhasil menjalankan perintah import"
 else
-  fail "laporan (Bash) belum mendukung perintah import"
+  fail "laporan (Bash) gagal menjalankan perintah import"
 fi
+rm -f "$IMPORT_OUT"
 
 if grep -q "import" laporan.ps1; then
   pass "laporan.ps1 (PowerShell) mendukung perintah import"
