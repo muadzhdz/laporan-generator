@@ -34,7 +34,7 @@ function showHelp() {
                LAPORAN GENERATOR CLI (Multi-Host AI Engine)             
        Otomatisasi Dokumen Akademik & Skripsi (Typst + OpenXML DOCX)    
   ======================================================================
-  Versi: 4.0.0
+  Versi: 4.0.1
 
   PENGGUNAAN:
     laporan <perintah> [opsi]
