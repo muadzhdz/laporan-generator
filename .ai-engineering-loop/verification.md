@@ -10,8 +10,6 @@
 - **docx_build**: `./build-docx.sh templates/default`
 - **windows_cli**: `pwsh -File ./laporan.ps1 preset validate`
 
-
-
 ## Verification Protocol
 - For code changes, run the targeted check first, then the relevant full suite and build command.
 - Before a release, require Linux, Nix, Windows, and macOS CI jobs; run Python and MCP suites plus examples on supported runners.
