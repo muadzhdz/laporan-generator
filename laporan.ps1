@@ -40,7 +40,7 @@ function Get-PythonCommand {
 
 function Show-Banner {
     Write-Host "  ========================================================" -ForegroundColor Cyan
-    Write-Host "                 LAPORAN GENERATOR CLI v4.0.0             " -ForegroundColor Cyan
+    Write-Host "                 LAPORAN GENERATOR CLI v4.0.1             " -ForegroundColor Cyan
     Write-Host "     Otomatisasi Dokumen Akademik (Typst + DOCX Engine)   " -ForegroundColor Cyan
     Write-Host "  ========================================================" -ForegroundColor Cyan
     Write-Host ""
@@ -51,7 +51,7 @@ function Show-Help {
     Write-Host "Penggunaan:" -ForegroundColor White
     Write-Host "  .\laporan.ps1 <perintah> [opsi]" -ForegroundColor White
     Write-Host ""
-    Write-Host "1. KOMPILASI & PRATINJAU:" -ForegroundColor Cyan
+    Write-Host "KOMPILASI & PRATINJAU:" -ForegroundColor Cyan
     Write-Host "  build               Kompilasi PDF dan DOCX sekaligus" -ForegroundColor Green
     Write-Host "  pdf                 Kompilasi dokumen PDF via Typst engine" -ForegroundColor Green
     Write-Host "  docx                Kompilasi dokumen Microsoft Word (.docx)" -ForegroundColor Green
@@ -59,14 +59,14 @@ function Show-Help {
     Write-Host "  watch               Pantau perubahan berkas dan auto-rebuild live" -ForegroundColor Green
     Write-Host "  clean               Bersihkan berkas keluaran dan direktori temporer" -ForegroundColor Green
     Write-Host ""
-    Write-Host "2. DIAGNOSTIK & KUALITAS AKADEMIK:" -ForegroundColor Cyan
+    Write-Host "DIAGNOSTIK & KUALITAS AKADEMIK:" -ForegroundColor Cyan
     Write-Host "  doctor | check      Audit kesehatan dokumen (gambar, sitasi, sintaks)" -ForegroundColor Green
     Write-Host "  audit               Tinjau heuristik variasi dan pola tulisan" -ForegroundColor Green
     Write-Host "  citations verify    Verifikasi keabsahan tautan DOI via Crossref API" -ForegroundColor Green
     Write-Host "  stats               Analisis statistik kata, bab, dan estimasi halaman" -ForegroundColor Green
     Write-Host "  test                Jalankan automated test suite" -ForegroundColor Green
     Write-Host ""
-    Write-Host "3. MANAJEMEN PROYEK & PRESET:" -ForegroundColor Cyan
+    Write-Host "MANAJEMEN PROYEK & PRESET:" -ForegroundColor Cyan
     Write-Host "  init                Inisialisasi template dokumen laporan di folder aktif" -ForegroundColor Green
     Write-Host "  import              Konversi berkas (DOCX, PDF, PPTX, XLSX) ke Markdown" -ForegroundColor Green
     Write-Host "  preset list         Tampilkan seluruh 14 preset kampus & jurnal" -ForegroundColor Green
@@ -75,7 +75,7 @@ function Show-Help {
     Write-Host "  preset diff <id>    Bandingkan konfigurasi metadata lokal dengan preset" -ForegroundColor Green
     Write-Host "  bundle              Kemas laporan (PDF, DOCX, MD) menjadi arsip zip rilis" -ForegroundColor Green
     Write-Host ""
-    Write-Host "4. INTEGRASI AI AGENT & LINGKUNGAN:" -ForegroundColor Cyan
+    Write-Host "INTEGRASI AI AGENT & LINGKUNGAN:" -ForegroundColor Cyan
     Write-Host "  mcp                 Jalankan native MCP Server untuk AI Agent" -ForegroundColor Green
     Write-Host "  sync-skills         Sinkronkan MCP & skills ke Antigravity, Claude, OpenCode" -ForegroundColor Green
     Write-Host "  setup               Pasang dependensi otomatis Windows (Typst, Pandoc, Magick)" -ForegroundColor Green

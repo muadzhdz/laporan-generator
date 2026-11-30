@@ -21,7 +21,7 @@ Trusted Publishing memakai OIDC GitHub Actions, sehingga workflow tidak membutuh
 1. Perbarui `package.json` dan seluruh banner/metadata versi ke versi yang sama.
 2. Pindahkan catatan versi dari `[Unreleased]` ke heading versi rilis di `CHANGELOG.md`.
 3. Pastikan perubahan sudah masuk ke `main` dan CI lintas platform lulus.
-4. Buat dan dorong tag yang sama dengan versi paket, dengan awalan `v` (contoh `v4.0.0`). Workflow menolak tag jika versinya tidak sama dengan `package.json`.
+4. Buat dan dorong tag yang sama dengan versi paket, dengan awalan `v` (contoh `v4.0.1`). Workflow menolak tag jika versinya tidak sama dengan `package.json`.
 5. Pantau job validasi dan job `release` di GitHub Actions. Setelah validasi lulus, job itu menerbitkan paket npm dan membuat GitHub Release.
 
 Jangan buat tag rilis sebelum trusted publisher di npm dikonfigurasi dan workflow yang memuat publisher tersebut sudah ada di GitHub. Membuat tag akan memulai proses publikasi.

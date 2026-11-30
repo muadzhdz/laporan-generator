@@ -1,13 +1,13 @@
 {
-  "contextVersion": "2.5.0",
-  "generatedAt": "2026-11-08T07:29:40.633Z",
-  "repositoryRevision": "1f943c3ee11022474045bad552f06ffd7c1ac306",
+  "contextVersion": "3.3.0",
+  "generatedAt": "2026-11-30T04:18:26.038Z",
+  "repositoryRevision": "6754aa777e343692866fb3bad9cc06233bcf028a",
   "projectProfile": "library",
   "manifestChecksums": {
     "package.json": "b4acce40e04e2853"
   },
   "lastReconciliation": {
-    "timestamp": "2026-11-08T07:29:40.634Z",
+    "timestamp": "2026-11-30T04:18:26.038Z",
     "trigger": "refresh",
     "impact": "DRIFT_RECONCILIATION"
   }

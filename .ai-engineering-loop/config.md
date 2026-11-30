@@ -21,4 +21,5 @@
 
 ## Observed Evidence
 - Manifest: package.json
+- Profile: library (CLI package; not a web/server framework)
 - Adapter: github (remote origin host github.com)

@@ -1,6 +1,6 @@
-# Panduan Memulai: Zero to Document (Laporan Generator v4.0.0)
+# Panduan Memulai: Zero to Document (Laporan Generator v4.0.1)
 
-Selamat datang di **Laporan Generator v4.0.0** — engine kompilasi dokumen akademik universal berbasis **Typst (PDF)** dan **Pandoc + OpenXML (Word DOCX)** untuk AI Agent, mahasiswa, dan software engineer.
+Selamat datang di **Laporan Generator v4.0.1** — engine kompilasi dokumen akademik universal berbasis **Typst (PDF)** dan **Pandoc + OpenXML (Word DOCX)** untuk AI Agent, mahasiswa, dan software engineer.
 
 ---
 

@@ -6,6 +6,23 @@ Format dokumen ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-11-30
+
+### Fixed
+- **CLI Bash `import/ingest`**: Menambahkan handler `cmd_import` yang hilang pada `laporan` sehingga `./laporan import` dan `./laporan ingest` kembali berjalan; argumen diteruskan ke `scripts/ingest.py`.
+- **Parity `check`/`doctor` di Bash CLI**: `check` kini alias ke `doctor` (report-doctor.py), selaras dengan Node CLI. Argumen `--json` dan flag lain diteruskan untuk `doctor/check/stats/bundle`.
+- **Sinkronisasi resource IEEE CSL**: Menambahkan `ieee.csl` ke `templateFiles` `lib/sync-hosts.js` dan menyertakan `ieee.csl` pada resource skill `.agents/skills/laporan-generator/resources/`.
+
+### Changed
+- **Help CLI lebih bersih**: Menghapus prefix nomor section (`1.`-`4.`) pada bantuan `laporan`, `bin/laporan-generator.js`, dan `laporan.ps1`.
+- **Bump versi paket**: Menyelaraskan versi paket/CLI/MCP/scripts ke `4.0.1`.
+
+### Tests
+- **T26 diperkuat**: Smoke test `./laporan import` kini mengeksekusi command nyata (bukan hanya grep help).
+- Suite penuh via Nix: 137 passed, 0 failed. Unit Python: 28 passed.
+
+---
+
 ## [4.0.0] - 2026-11-08
 
 ### Breaking Changes

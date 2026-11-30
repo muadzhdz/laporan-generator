@@ -34,13 +34,13 @@ function showHelp() {
                LAPORAN GENERATOR CLI (Multi-Host AI Engine)             
        Otomatisasi Dokumen Akademik & Skripsi (Typst + OpenXML DOCX)    
   ======================================================================
-  Versi: 4.0.0
+  Versi: 4.0.1
 
   PENGGUNAAN:
     laporan <perintah> [opsi]
     npx laporan-generator <perintah> [opsi]
 
-  1. KOMPILASI & PRATINJAU:
+  KOMPILASI & PRATINJAU:
     build               Kompilasi dokumen ke PDF dan Microsoft Word (DOCX) sekaligus
     pdf                 Kompilasi dokumen PDF berkecepatan tinggi via Typst engine
     docx                Kompilasi dokumen Microsoft Word (.docx) dengan penomoran 2-tingkat
@@ -48,14 +48,14 @@ function showHelp() {
     watch               Pantau perubahan berkas dan kompilasi ulang otomatis (live rebuild)
     clean               Bersihkan berkas hasil kompilasi dan direktori temporer
 
-  2. DIAGNOSTIK & KUALITAS AKADEMIK:
+  DIAGNOSTIK & KUALITAS AKADEMIK:
     doctor | check      Audit kesehatan lingkungan, sintaks, broken images, dan sitasi
     audit  | forensics  Tinjau pola tulisan (variasi kalimat, MATTR, frasa berulang)
     citations verify    Verifikasi keabsahan tautan dan metadata DOI via Crossref API
     stats               Hitung statistik komprehensif dokumen (kata, bab, estimasi halaman)
     test                Jalankan automated test suite (test.sh)
 
-  3. MANAJEMEN PROYEK & PRESET:
+  MANAJEMEN PROYEK & PRESET:
     init                Inisialisasi template dokumen laporan/skripsi di direktori saat ini
     import              Konversi berkas eksternal (DOCX, PDF, PPTX, XLSX) ke Markdown
     preset list         Tampilkan seluruh 14 preset kampus & jurnal yang didukung
@@ -64,7 +64,7 @@ function showHelp() {
     preset diff <id>    Bandingkan konfigurasi metadata lokal dengan preset acuan
     bundle              Kemas dokumen (PDF, DOCX, Markdown) ke dalam arsip zip rilis
 
-  4. INTEGRASI AI AGENT & LINGKUNGAN:
+  INTEGRASI AI AGENT & LINGKUNGAN:
     mcp                 Jalankan native Model Context Protocol (MCP) Server untuk AI Agent
     sync-hosts          Sinkronkan MCP & skills ke Antigravity, Claude Code, dan OpenCode
     setup               Pasang dependensi sistem otomatis (Typst, Pandoc, ImageMagick)

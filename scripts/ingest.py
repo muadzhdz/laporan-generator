@@ -91,7 +91,7 @@ def convert_document(file_path):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Convert DOCX, PDF, PPTX, or XLSX to Markdown for Laporan Generator (v4.0.0)"
+        description="Convert DOCX, PDF, PPTX, or XLSX to Markdown for Laporan Generator (v4.0.1)"
     )
     parser.add_argument("input_file", help="Path to input document (.docx, .pdf, .pptx, .xlsx, .txt)")
     parser.add_argument("-o", "--output", help="Output Markdown file path (prints to stdout if omitted)")
