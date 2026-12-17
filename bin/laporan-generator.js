@@ -260,10 +260,21 @@ switch (command) {
     }
     break;
   }
+  case '--version':
+  case '-v':
+  case 'version': {
+    const pkg = require('../package.json');
+    console.log(pkg.version);
+    break;
+  }
   case 'help':
   case '--help':
   case '-h':
-  default:
     showHelp();
+    break;
+  default:
+    console.error(`Perintah tidak dikenal: ${command}`);
+    showHelp();
+    process.exit(1);
     break;
 }

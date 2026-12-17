@@ -469,23 +469,32 @@ function Cmd-Test {
     Write-Host "Menjalankan Test Suite..." -ForegroundColor Blue
     $gitBash = "C:\Program Files\Git\bin\bash.exe"
     $bashCmd = if (Test-Path $gitBash) { $gitBash } elseif ((Get-Command "bash" -ErrorAction SilentlyContinue) -and (Get-Command "bash").Source -notmatch "system32\\bash\.exe") { "bash" } else { "" }
-    if ($bashCmd -and (Test-Path "test.sh")) {
-        & $bashCmd test.sh
-    } else {
-        $pyCmd = Get-PythonCommand
-        if ($pyCmd) {
-            Write-Host "Menjalankan validasi skema preset..." -ForegroundColor Blue
-            if (Test-Path "scripts/validate-preset.py") {
-                & $pyCmd scripts/validate-preset.py --all
-            }
-            if (Test-Path "scripts/test_scripts.py") {
-                Write-Host ""
-                Write-Host "Menjalankan unit test skrip Python..." -ForegroundColor Blue
-                & $pyCmd scripts/test_scripts.py
-            }
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        if ($bashCmd -and (Test-Path "test.sh")) {
+            & $bashCmd test.sh
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         } else {
-            Write-Host "Test suite membutuhkan bash atau python3." -ForegroundColor Yellow
+            $pyCmd = Get-PythonCommand
+            if ($pyCmd) {
+                Write-Host "Menjalankan validasi skema preset..." -ForegroundColor Blue
+                if (Test-Path "scripts/validate-preset.py") {
+                    & $pyCmd scripts/validate-preset.py --all
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                }
+                if (Test-Path "scripts/test_scripts.py") {
+                    Write-Host ""
+                    Write-Host "Menjalankan unit test skrip Python..." -ForegroundColor Blue
+                    & $pyCmd scripts/test_scripts.py
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                }
+            } else {
+                Write-Host "Test suite membutuhkan bash atau python3." -ForegroundColor Yellow
+            }
         }
+    } finally {
+        $ErrorActionPreference = $prevPref
     }
 }
 
@@ -772,7 +781,7 @@ switch ($Command.ToLower()) {
             Write-Host "Node.js diperlukan untuk membersihkan integrasi AI agent." -ForegroundColor Yellow
         }
     }
-    "check"       { Cmd-Check }
+    "check"       { Cmd-Doctor $extraArgs }
     "clean"  { Cmd-Clean }
     "view"   { Cmd-View }
     "watch"  { Cmd-Watch }

@@ -113,11 +113,17 @@ fi
 
 cd "$TMPDIR"
 
+EXTRA_PANDOC_OPTS=()
+if [ -n "${CITEPROC_OPTS:-}" ]; then
+  read -r -a EXTRA_PANDOC_OPTS <<< "$CITEPROC_OPTS"
+fi
+
 if ! pandoc \
   "${INPUT_FILES[@]}" \
   --template="template.typ" \
   "${PRESET_OPTS[@]}" \
   --metadata-file="metadata.yml" \
+  "${EXTRA_PANDOC_OPTS[@]}" \
   --citeproc \
   --bibliography="references.bib" \
   --csl="$CSL_FILE" \
