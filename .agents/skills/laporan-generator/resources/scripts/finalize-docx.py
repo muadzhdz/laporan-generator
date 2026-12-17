@@ -120,13 +120,29 @@ def process(doc):
     matches = list(SECT_IN_PPR.finditer(doc))
     if not matches:
         return doc, 0
+
+    headings = [next_heading_text(doc, m.end()) for m in matches]
+    kinds = [classify(h) for h in headings]
+
+    # Fallback untuk bab custom/unnumbered (misal judul bahasa Inggris tanpa prefix BAB/1.)
+    if "roman" not in kinds and "cover" in kinds:
+        last_cover_idx = max(i for i, k in enumerate(kinds) if k == "cover")
+        body_indices = [
+            i for i in range(last_cover_idx + 1, len(kinds))
+            if kinds[i] == "body"
+            and headings[i].strip().upper() not in ("DAFTAR PUSTAKA", "REFERENCES", "BIBLIOGRAPHY")
+        ]
+        if body_indices:
+            kinds[body_indices[0]] = "roman"
+            if len(body_indices) >= 2 and "decimal-start" not in kinds:
+                kinds[body_indices[1]] = "decimal-start"
+
     out = []
     last = 0
     changed = 0
-    for m in matches:
+    for m, kind in zip(matches, kinds):
         out.append(doc[last:m.start()])
         sect = m.group(1)
-        kind = classify(next_heading_text(doc, m.end()))
         if kind == "cover":
             sect = FOOTER_REF.sub("", sect)
             changed += 1

@@ -28,6 +28,43 @@ def save_cache(cache_path, cache_data):
     except Exception:
         pass
 
+def extract_bibtex_field(body, field_name):
+    match = re.search(rf"\b{field_name}\s*=\s*", body, re.IGNORECASE)
+    if not match:
+        return None
+    pos = match.end()
+    n = len(body)
+    if pos >= n:
+        return None
+    ch = body[pos]
+    if ch == "{":
+        depth = 0
+        start = pos + 1
+        i = pos
+        while i < n:
+            if body[i] == "{":
+                depth += 1
+            elif body[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    return re.sub(r"\s+", " ", body[start:i]).strip()
+            i += 1
+        return None
+    if ch == '"':
+        start = pos + 1
+        i = start
+        while i < n:
+            if body[i] == '"' and (i == start or body[i - 1] != "\\"):
+                return re.sub(r"\s+", " ", body[start:i]).strip()
+            i += 1
+        return None
+    end = pos
+    while end < n and body[end] not in ",}\r\n":
+        end += 1
+    val = body[pos:end].strip()
+    return val if val else None
+
+
 def parse_bib_file(bib_path):
     entries = []
     with open(bib_path, "r", encoding="utf-8", errors="replace") as f:
@@ -42,14 +79,12 @@ def parse_bib_file(bib_path):
         if not key_match:
             continue
         citation_key = key_match.group(1).strip()
-        doi_match = re.search(r"\bdoi\s*=\s*[\"{]([^\",}]+)[\"}]", body, re.IGNORECASE)
-        doi = doi_match.group(1).strip() if doi_match else None
-        title_match = re.search(r"\btitle\s*=\s*[\"{]([^\",}]+)[\"}]", body, re.IGNORECASE)
-        title = title_match.group(1).strip() if title_match else ""
-        year_match = re.search(r"\byear\s*=\s*[\"{]?([0-9]{4})[\"}]?", body, re.IGNORECASE)
-        year = year_match.group(1).strip() if year_match else ""
-        author_match = re.search(r"\bauthor\s*=\s*[\"{]([^\",}]+)[\"}]", body, re.IGNORECASE)
-        author = author_match.group(1).strip() if author_match else ""
+        doi = extract_bibtex_field(body, "doi")
+        title = extract_bibtex_field(body, "title") or ""
+        year_raw = extract_bibtex_field(body, "year") or ""
+        year_match = re.search(r"([0-9]{4})", year_raw)
+        year = year_match.group(1) if year_match else ""
+        author = extract_bibtex_field(body, "author") or ""
         entries.append({
             "key": citation_key,
             "type": entry_type,

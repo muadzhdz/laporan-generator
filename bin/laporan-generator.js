@@ -174,7 +174,7 @@ switch (command) {
     const isWin = process.platform === 'win32';
     if (isWin) {
       const psScript = path.join(__dirname, '../laporan.ps1');
-      const winProc = spawnSync('powershell', ['-ExecutionPolicy', 'Bypass', '-File', psScript, 'build'], { stdio: 'inherit' });
+      const winProc = spawnSync('powershell', ['-ExecutionPolicy', 'Bypass', '-File', psScript, 'build', ...args.slice(1)], { stdio: 'inherit' });
       exitWithProcess(winProc, 'Build');
     } else {
       const shScript = path.join(__dirname, '../build.sh');
@@ -190,7 +190,7 @@ switch (command) {
     const isWin = process.platform === 'win32';
     if (isWin) {
       const psScript = path.join(__dirname, '../laporan.ps1');
-      const winProc = spawnSync('powershell', ['-ExecutionPolicy', 'Bypass', '-File', psScript, 'pdf'], { stdio: 'inherit' });
+      const winProc = spawnSync('powershell', ['-ExecutionPolicy', 'Bypass', '-File', psScript, 'pdf', ...args.slice(1)], { stdio: 'inherit' });
       exitWithProcess(winProc, 'PDF build');
     } else {
       const shScript = path.join(__dirname, '../build.sh');
@@ -203,7 +203,7 @@ switch (command) {
     const isWin = process.platform === 'win32';
     if (isWin) {
       const psScript = path.join(__dirname, '../laporan.ps1');
-      const winProc = spawnSync('powershell', ['-ExecutionPolicy', 'Bypass', '-File', psScript, 'docx'], { stdio: 'inherit' });
+      const winProc = spawnSync('powershell', ['-ExecutionPolicy', 'Bypass', '-File', psScript, 'docx', ...args.slice(1)], { stdio: 'inherit' });
       exitWithProcess(winProc, 'DOCX build');
     } else {
       const docxScript = path.join(__dirname, '../build-docx.sh');
@@ -213,33 +213,68 @@ switch (command) {
     break;
   }
   case 'view': {
-    const shScript = path.join(__dirname, '../laporan');
-    const proc = spawnSync('bash', [shScript, 'view'], { stdio: 'inherit' });
-    exitWithProcess(proc, 'View');
+    if (process.platform === 'win32') {
+      const psScript = path.join(__dirname, '../laporan.ps1');
+      const proc = spawnSync('powershell', ['-ExecutionPolicy', 'Bypass', '-File', psScript, 'view', ...args.slice(1)], { stdio: 'inherit' });
+      exitWithProcess(proc, 'View');
+    } else {
+      const shScript = path.join(__dirname, '../laporan');
+      const proc = spawnSync('bash', [shScript, 'view', ...args.slice(1)], { stdio: 'inherit' });
+      exitWithProcess(proc, 'View');
+    }
     break;
   }
   case 'watch': {
-    const shScript = path.join(__dirname, '../laporan');
-    const proc = spawnSync('bash', [shScript, 'watch'], { stdio: 'inherit' });
-    exitWithProcess(proc, 'Watch');
+    if (process.platform === 'win32') {
+      const psScript = path.join(__dirname, '../laporan.ps1');
+      const proc = spawnSync('powershell', ['-ExecutionPolicy', 'Bypass', '-File', psScript, 'watch', ...args.slice(1)], { stdio: 'inherit' });
+      exitWithProcess(proc, 'Watch');
+    } else {
+      const shScript = path.join(__dirname, '../laporan');
+      const proc = spawnSync('bash', [shScript, 'watch', ...args.slice(1)], { stdio: 'inherit' });
+      exitWithProcess(proc, 'Watch');
+    }
     break;
   }
   case 'clean': {
-    const shScript = path.join(__dirname, '../laporan');
-    const proc = spawnSync('bash', [shScript, 'clean'], { stdio: 'inherit' });
-    exitWithProcess(proc, 'Clean');
+    if (process.platform === 'win32') {
+      const psScript = path.join(__dirname, '../laporan.ps1');
+      const proc = spawnSync('powershell', ['-ExecutionPolicy', 'Bypass', '-File', psScript, 'clean', ...args.slice(1)], { stdio: 'inherit' });
+      exitWithProcess(proc, 'Clean');
+    } else {
+      const shScript = path.join(__dirname, '../laporan');
+      const proc = spawnSync('bash', [shScript, 'clean', ...args.slice(1)], { stdio: 'inherit' });
+      exitWithProcess(proc, 'Clean');
+    }
     break;
   }
   case 'test': {
-    const shScript = path.join(__dirname, '../test.sh');
-    const proc = spawnSync('bash', [shScript, ...args.slice(1)], { stdio: 'inherit' });
-    exitWithProcess(proc, 'Test');
+    if (process.platform === 'win32') {
+      const psScript = path.join(__dirname, '../laporan.ps1');
+      const proc = spawnSync('powershell', ['-ExecutionPolicy', 'Bypass', '-File', psScript, 'test', ...args.slice(1)], { stdio: 'inherit' });
+      exitWithProcess(proc, 'Test');
+    } else {
+      const shScript = path.join(__dirname, '../test.sh');
+      const proc = spawnSync('bash', [shScript, ...args.slice(1)], { stdio: 'inherit' });
+      exitWithProcess(proc, 'Test');
+    }
+    break;
+  }
+  case '--version':
+  case '-v':
+  case 'version': {
+    const pkg = require('../package.json');
+    console.log(pkg.version);
     break;
   }
   case 'help':
   case '--help':
   case '-h':
-  default:
     showHelp();
+    break;
+  default:
+    console.error(`Perintah tidak dikenal: ${command}`);
+    showHelp();
+    process.exit(1);
     break;
 }

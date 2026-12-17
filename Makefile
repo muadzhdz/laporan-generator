@@ -68,7 +68,7 @@ html:
 		echo "ERROR: Direktori chapters/ tidak ditemukan."; \
 		exit 1; \
 	fi; \
-	PRESET=$$(grep -E '^[[:space:]]*(preset|margin_preset):' "$$SRC_DIR/metadata.yml" 2>/dev/null | head -n 1 | cut -d: -f2- | tr -d '\"'\''\r\n '); \
+	PRESET=$$(grep -E '^[[:space:]]*(preset|margin_preset):' "$$SRC_DIR/metadata.yml" 2>/dev/null | head -n 1 | cut -d: -f2- | sed 's/[[:space:]]*#.*$$//' | tr -d '\"'\''\r\n '); \
 	PRESET_FILE=""; \
 	if [ -n "$$PRESET" ] && [ -f "presets/$${PRESET}.yml" ]; then \
 		PRESET_FILE="--metadata-file=presets/$${PRESET}.yml"; \

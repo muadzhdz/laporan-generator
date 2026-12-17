@@ -18,6 +18,7 @@ validate_preset = __import__("validate-preset")
 docx_pagenum = __import__("docx-pagenum")
 finalize_docx = __import__("finalize-docx")
 report_doctor = __import__("report-doctor")
+verify_citations = __import__("verify-citations")
 
 
 class TestScanPreset(unittest.TestCase):
@@ -386,6 +387,89 @@ class TestVerifyCitations(unittest.TestCase):
         self.assertIn("total_entries", data)
         self.assertEqual(data["total_entries"], 14)
         self.assertEqual(data["non_doi_entries"], 13)
+
+    def test_parse_bib_commas_and_nested_braces(self):
+        sample_bib = """@article{doe2024,
+  author = {Doe, John and Smith, Jane},
+  title = {Deep Learning with {CNN}, A Survey},
+  year = {2024},
+  doi = {10.1000/test-doi}
+}
+@book{quoted2025,
+  author = "Santoso, Budi",
+  title = "Systems Design, Part {II}",
+  year = 2025
+}
+"""
+        with tempfile.NamedTemporaryFile("w", suffix=".bib", delete=False, encoding="utf-8") as f:
+            f.write(sample_bib)
+            tmp_path = f.name
+        try:
+            entries = verify_citations.parse_bib_file(tmp_path)
+            self.assertEqual(len(entries), 2)
+            self.assertEqual(entries[0]["author"], "Doe, John and Smith, Jane")
+            self.assertEqual(entries[0]["title"], "Deep Learning with {CNN}, A Survey")
+            self.assertEqual(entries[0]["doi"], "10.1000/test-doi")
+            self.assertEqual(entries[0]["year"], "2024")
+            self.assertEqual(entries[1]["author"], "Santoso, Budi")
+            self.assertEqual(entries[1]["title"], "Systems Design, Part {II}")
+            self.assertEqual(entries[1]["year"], "2025")
+        finally:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+
+
+class TestAuditRegressionFixes(unittest.TestCase):
+    def test_doctor_ignores_emails_and_fenced_code_citations(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bib_path = os.path.join(tmpdir, "references.bib")
+            md_path = os.path.join(tmpdir, "bab1.md")
+            with open(bib_path, "w", encoding="utf-8") as f:
+                f.write("@article{realkey2024, title={Real}, year={2024}}\n@article{suppress2024, title={Sup}, year={2024}}\n")
+            with open(md_path, "w", encoding="utf-8") as f:
+                f.write(
+                    "Kontak mahasiswa@ui.ac.id dan first-last@kampus.org.\n"
+                    "Sitasi valid [@realkey2024] dan [-@suppress2024].\n"
+                    "```python\n@decorator_example\n```\n"
+                )
+            _, cited_keys, missing_keys, orphan_keys = report_doctor.check_citations(bib_path, [md_path])
+            self.assertEqual(missing_keys, {})
+            self.assertEqual(orphan_keys, set())
+            self.assertIn("realkey2024", cited_keys)
+            self.assertIn("suppress2024", cited_keys)
+            self.assertNotIn("ui", cited_keys)
+            self.assertNotIn("kampus", cited_keys)
+            self.assertNotIn("decorator_example", cited_keys)
+
+    def test_finalize_docx_fallback_for_unnumbered_english_headings(self):
+        sample_xml = (
+            '<w:document>'
+            '<w:p><w:pPr><w:sectPr><w:footerReference r:id="rId1"/></w:sectPr></w:pPr></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>KATA PENGANTAR</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:sectPr><w:footerReference r:id="rId1"/></w:sectPr></w:pPr></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Introduction</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:sectPr><w:footerReference r:id="rId1"/></w:sectPr></w:pPr></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Research Methodology</w:t></w:r></w:p>'
+            '</w:document>'
+        )
+        new_xml, changed = finalize_docx.process(sample_xml)
+        self.assertEqual(changed, 3)
+        self.assertIn('<w:pgNumType w:fmt="lowerRoman" w:start="1"/>', new_xml)
+        self.assertIn('<w:pgNumType w:fmt="decimal" w:start="1"/>', new_xml)
+
+    def test_doctor_ignores_remote_images_and_fenced_code_anomalies(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            md_path = os.path.join(tmpdir, "bab1.md")
+            with open(md_path, "w", encoding="utf-8") as f:
+                f.write(
+                    "![Remote](https://example.com/diagram.png)\n"
+                    "```markdown\n![Fake](missing-in-code.png)\n## 1.1 Heading Dalam Code Block\n```\n"
+                )
+            total_imgs, broken_imgs = report_doctor.check_images([md_path])
+            anomalies = report_doctor.check_style_anomalies([md_path])
+            self.assertEqual(total_imgs, 1)
+            self.assertEqual(broken_imgs, [])
+            self.assertEqual(anomalies, [])
 
 
 if __name__ == "__main__":

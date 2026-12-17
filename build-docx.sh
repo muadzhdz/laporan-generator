@@ -64,7 +64,17 @@ elif [ -d "$DIR/gambar" ]; then
   cp -r "$DIR/gambar" "$TMPDIR/"
 fi
 
-PRESET_NAME=$(grep -E '^[[:space:]]*(preset|margin_preset):' "$TMPDIR/metadata.yml" 2>/dev/null | head -n 1 | cut -d: -f2- | tr -d '"'\''\r\n ')
+extract_yaml_scalar() {
+  local key_pattern="$1"
+  local file="$2"
+  grep -E "^[[:space:]]*(${key_pattern}):" "$file" 2>/dev/null \
+    | head -n 1 \
+    | cut -d: -f2- \
+    | sed 's/[[:space:]]*#.*$//' \
+    | tr -d '"'\''\r\n '
+}
+
+PRESET_NAME=$(extract_yaml_scalar "preset|margin_preset" "$TMPDIR/metadata.yml")
 PRESET_OPTS=()
 if [ -n "$PRESET_NAME" ] && [ -f "$TMPDIR/presets/${PRESET_NAME}.yml" ]; then
   PRESET_OPTS=("--metadata-file=$TMPDIR/presets/${PRESET_NAME}.yml")
@@ -72,15 +82,15 @@ elif [ -f "$TMPDIR/presets/standard.yml" ]; then
   PRESET_OPTS=("--metadata-file=$TMPDIR/presets/standard.yml")
 fi
 
-DOC_TYPE=$(grep -E '^[[:space:]]*doc_type:' "$TMPDIR/metadata.yml" 2>/dev/null | head -n 1 | cut -d: -f2- | tr -d '"'\''\r\n ')
+DOC_TYPE=$(extract_yaml_scalar "doc_type" "$TMPDIR/metadata.yml")
 if [ -z "$DOC_TYPE" ] && [ -n "$PRESET_NAME" ] && [ -f "$TMPDIR/presets/${PRESET_NAME}.yml" ]; then
-  DOC_TYPE=$(grep -E '^[[:space:]]*doc_type:' "$TMPDIR/presets/${PRESET_NAME}.yml" 2>/dev/null | head -n 1 | cut -d: -f2- | tr -d '"'\''\r\n ')
+  DOC_TYPE=$(extract_yaml_scalar "doc_type" "$TMPDIR/presets/${PRESET_NAME}.yml")
 fi
 
 CSL_FILE="apa.csl"
-REQ_CSL=$(grep -E '^[[:space:]]*(csl|citation_style):' "$TMPDIR/metadata.yml" 2>/dev/null | head -n 1 | cut -d: -f2- | tr -d '"'\''\r\n ')
+REQ_CSL=$(extract_yaml_scalar "csl|citation_style" "$TMPDIR/metadata.yml")
 if [ -z "$REQ_CSL" ] && [ -n "$PRESET_NAME" ] && [ -f "$TMPDIR/presets/${PRESET_NAME}.yml" ]; then
-  REQ_CSL=$(grep -E '^[[:space:]]*(csl|citation_style):' "$TMPDIR/presets/${PRESET_NAME}.yml" 2>/dev/null | head -n 1 | cut -d: -f2- | tr -d '"'\''\r\n ')
+  REQ_CSL=$(extract_yaml_scalar "csl|citation_style" "$TMPDIR/presets/${PRESET_NAME}.yml")
 fi
 if [ "$REQ_CSL" = "ieee" ] || [ "$REQ_CSL" = "ieee.csl" ]; then
   CSL_FILE="ieee.csl"

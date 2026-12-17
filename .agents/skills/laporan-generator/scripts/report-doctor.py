@@ -25,10 +25,11 @@ NC = "\033[0m"
 
 
 def check_dependencies():
+    python_command = os.path.basename(sys.executable)
     tools = [
         ("pandoc", "Pandoc Document Engine", True),
         ("typst", "Typst Typesetting Engine", True),
-        ("python3", "Python 3 Runtime", True),
+        (python_command, "Python 3 Runtime", True),
         ("magick", "ImageMagick 7", False),
         ("convert", "ImageMagick 6", False),
         ("pdftotext", "Poppler PDF Utils", False),
@@ -38,7 +39,7 @@ def check_dependencies():
     results = []
     has_im = False
     for cmd, name, req in tools:
-        found = shutil.which(cmd) is not None
+        found = sys.version_info.major == 3 if name == "Python 3 Runtime" else shutil.which(cmd) is not None
         if "ImageMagick" in name and found:
             has_im = True
         results.append((cmd, name, req, found))
@@ -53,12 +54,20 @@ def check_citations(bib_path, markdown_files):
             bib_keys = set(re.findall(r"@\w+\s*\{\s*([a-zA-Z0-9_:-]+)\s*,", f.read()))
 
     cited_keys = {}
+    citation_re = re.compile(r"(?<![a-zA-Z0-9._%+])(?<!\w-)@([a-zA-Z0-9_:-]+)")
     for mf in markdown_files:
         with open(mf, "r", encoding="utf-8", errors="ignore") as f:
+            in_code_block = False
             for line_no, line in enumerate(f, 1):
+                stripped = line.lstrip()
+                if stripped.startswith("```") or stripped.startswith("~~~"):
+                    in_code_block = not in_code_block
+                    continue
+                if in_code_block:
+                    continue
                 # Abaikan contoh dalam inline code
                 clean_line = re.sub(r"`.*?`", "", line)
-                matches = re.findall(r"@([a-zA-Z0-9_:-]+)", clean_line)
+                matches = citation_re.findall(clean_line)
                 for m in matches:
                     if m not in cited_keys:
                         cited_keys[m] = []
@@ -79,12 +88,21 @@ def check_images(markdown_files):
     total_images = 0
     for mf in markdown_files:
         with open(mf, "r", encoding="utf-8", errors="ignore") as f:
+            in_code_block = False
             for line_no, line in enumerate(f, 1):
+                stripped = line.lstrip()
+                if stripped.startswith("```") or stripped.startswith("~~~"):
+                    in_code_block = not in_code_block
+                    continue
+                if in_code_block:
+                    continue
                 clean_line = re.sub(r"`.*?`", "", line)
                 matches = re.findall(r"!\[.*?\]\((.*?)\)", clean_line)
                 for img_path in matches:
                     total_images += 1
                     clean_path = img_path.split()[0].strip("<>\"'")
+                    if clean_path.startswith(("http://", "https://", "data:")):
+                        continue
                     if not os.path.isfile(clean_path):
                         broken_images.append((clean_path, os.path.basename(mf), line_no))
     return total_images, broken_images
@@ -97,10 +115,15 @@ def check_style_anomalies(markdown_files):
 
     for mf in markdown_files:
         with open(mf, "r", encoding="utf-8", errors="ignore") as f:
+            in_code_block = False
             for line_no, line in enumerate(f, 1):
+                stripped = line.lstrip()
+                if stripped.startswith("```") or stripped.startswith("~~~"):
+                    in_code_block = not in_code_block
+                    continue
                 if box_draw_regex.search(line):
                     anomalies.append((os.path.basename(mf), line_no, "Karakter box-drawing terdeteksi (gunakan tabel/ASCII)"))
-                if manual_num_regex.search(line):
+                if not in_code_block and manual_num_regex.search(line):
                     anomalies.append((os.path.basename(mf), line_no, f"Manual numbering di heading: '{line.strip()}'"))
     return anomalies
 
