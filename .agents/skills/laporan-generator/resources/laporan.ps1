@@ -51,7 +51,7 @@ function Show-Help {
     Write-Host "Penggunaan:" -ForegroundColor White
     Write-Host "  .\laporan.ps1 <perintah> [opsi]" -ForegroundColor White
     Write-Host ""
-    Write-Host "1. KOMPILASI & PRATINJAU:" -ForegroundColor Cyan
+    Write-Host "KOMPILASI & PRATINJAU:" -ForegroundColor Cyan
     Write-Host "  build               Kompilasi PDF dan DOCX sekaligus" -ForegroundColor Green
     Write-Host "  pdf                 Kompilasi dokumen PDF via Typst engine" -ForegroundColor Green
     Write-Host "  docx                Kompilasi dokumen Microsoft Word (.docx)" -ForegroundColor Green
@@ -59,14 +59,14 @@ function Show-Help {
     Write-Host "  watch               Pantau perubahan berkas dan auto-rebuild live" -ForegroundColor Green
     Write-Host "  clean               Bersihkan berkas keluaran dan direktori temporer" -ForegroundColor Green
     Write-Host ""
-    Write-Host "2. DIAGNOSTIK & KUALITAS AKADEMIK:" -ForegroundColor Cyan
+    Write-Host "DIAGNOSTIK & KUALITAS AKADEMIK:" -ForegroundColor Cyan
     Write-Host "  doctor | check      Audit kesehatan dokumen (gambar, sitasi, sintaks)" -ForegroundColor Green
     Write-Host "  audit               Tinjau heuristik variasi dan pola tulisan" -ForegroundColor Green
     Write-Host "  citations verify    Verifikasi keabsahan tautan DOI via Crossref API" -ForegroundColor Green
     Write-Host "  stats               Analisis statistik kata, bab, dan estimasi halaman" -ForegroundColor Green
     Write-Host "  test                Jalankan automated test suite" -ForegroundColor Green
     Write-Host ""
-    Write-Host "3. MANAJEMEN PROYEK & PRESET:" -ForegroundColor Cyan
+    Write-Host "MANAJEMEN PROYEK & PRESET:" -ForegroundColor Cyan
     Write-Host "  init                Inisialisasi template dokumen laporan di folder aktif" -ForegroundColor Green
     Write-Host "  import              Konversi berkas (DOCX, PDF, PPTX, XLSX) ke Markdown" -ForegroundColor Green
     Write-Host "  preset list         Tampilkan seluruh 14 preset kampus & jurnal" -ForegroundColor Green
@@ -75,7 +75,7 @@ function Show-Help {
     Write-Host "  preset diff <id>    Bandingkan konfigurasi metadata lokal dengan preset" -ForegroundColor Green
     Write-Host "  bundle              Kemas laporan (PDF, DOCX, MD) menjadi arsip zip rilis" -ForegroundColor Green
     Write-Host ""
-    Write-Host "4. INTEGRASI AI AGENT & LINGKUNGAN:" -ForegroundColor Cyan
+    Write-Host "INTEGRASI AI AGENT & LINGKUNGAN:" -ForegroundColor Cyan
     Write-Host "  mcp                 Jalankan native MCP Server untuk AI Agent" -ForegroundColor Green
     Write-Host "  sync-skills         Sinkronkan MCP & skills ke Antigravity, Claude, OpenCode" -ForegroundColor Green
     Write-Host "  setup               Pasang dependensi otomatis Windows (Typst, Pandoc, Magick)" -ForegroundColor Green
@@ -164,7 +164,91 @@ function Cmd-Check {
     }
 }
 
+function Resolve-BuildDir {
+    param ([string]$TargetDir = "")
+    if ($TargetDir -and (Test-Path $TargetDir)) {
+        return (Resolve-Path $TargetDir).Path
+    }
+    if ((Test-Path "metadata.yml") -and (Test-Path "chapters")) {
+        return (Get-Location).Path
+    }
+    $tplDir = Join-Path $PSScriptRoot "templates\default"
+    if ((Test-Path (Join-Path $tplDir "metadata.yml")) -and (Test-Path (Join-Path $tplDir "chapters"))) {
+        return $tplDir
+    }
+    return (Get-Location).Path
+}
+
+function Get-YamlScalar {
+    param ([string]$FilePath, [string]$KeyPattern)
+    if (-not (Test-Path $FilePath)) { return "" }
+    $lines = Get-Content $FilePath -ErrorAction SilentlyContinue
+    foreach ($line in $lines) {
+        if ($line -match "^\s*(?:$KeyPattern)\s*:\s*(.*)$") {
+            $val = $matches[1] -replace "\s*#.*$", ""
+            $val = $val.Trim().Trim('"').Trim("'")
+            return $val
+        }
+    }
+    return ""
+}
+
+function Resolve-BuildConfig {
+    $presetName = Get-YamlScalar "metadata.yml" "preset|margin_preset"
+    $presetFile = ""
+    if ($presetName -and (Test-Path "presets\$presetName.yml")) {
+        $presetFile = "presets\$presetName.yml"
+    } elseif ($presetName -and (Test-Path (Join-Path $PSScriptRoot "presets\$presetName.yml"))) {
+        $presetFile = Join-Path $PSScriptRoot "presets\$presetName.yml"
+    } elseif (Test-Path "presets\standard.yml") {
+        $presetFile = "presets\standard.yml"
+    } elseif (Test-Path (Join-Path $PSScriptRoot "presets\standard.yml")) {
+        $presetFile = Join-Path $PSScriptRoot "presets\standard.yml"
+    }
+
+    $docType = Get-YamlScalar "metadata.yml" "doc_type"
+    if (-not $docType -and $presetFile) {
+        $docType = Get-YamlScalar $presetFile "doc_type"
+    }
+
+    $reqCsl = Get-YamlScalar "metadata.yml" "csl|citation_style"
+    if (-not $reqCsl -and $presetFile) {
+        $reqCsl = Get-YamlScalar $presetFile "csl|citation_style"
+    }
+    $cslFile = "apa.csl"
+    if ($reqCsl -eq "ieee" -or $reqCsl -eq "ieee.csl") {
+        $cslFile = "ieee.csl"
+    }
+    if (-not (Test-Path $cslFile)) {
+        $fallbackCsl = Join-Path $PSScriptRoot "templates\default\$cslFile"
+        if (Test-Path $fallbackCsl) { $cslFile = $fallbackCsl }
+    }
+
+    $topDiv = if ($docType -eq "journal") { "section" } else { "chapter" }
+    $naturalKey = { [regex]::Replace($_.Name, '\d+', { param($m) $m.Value.PadLeft(10, '0') }) }
+
+    if ($docType -eq "journal") {
+        $chapters = Get-ChildItem -Path "chapters" -Filter "*.md" | Where-Object { $_.Name -ne "cover.md" } | Sort-Object $naturalKey | ForEach-Object { $_.FullName }
+        $inputFiles = @($chapters)
+    } else {
+        $chapters = Get-ChildItem -Path "chapters" -Filter "bab*.md" | Sort-Object $naturalKey | ForEach-Object { $_.FullName }
+        if (-not $chapters) {
+            throw "Tidak ada berkas bab*.md di direktori chapters/."
+        }
+        $inputFiles = @("cover.md") + @($chapters)
+    }
+
+    return @{
+        PresetOpt  = if ($presetFile) { "--metadata-file=$presetFile" } else { "" }
+        DocType    = $docType
+        CslFile    = $cslFile
+        TopDiv     = $topDiv
+        InputFiles = $inputFiles
+    }
+}
+
 function Cmd-Build-PDF {
+    param ([string]$TargetDir = "")
     Show-Banner
     Write-Host "Membangun Dokumen PDF (Typst Engine)..." -ForegroundColor Blue
 
@@ -175,43 +259,43 @@ function Cmd-Build-PDF {
         throw "Typst tidak ditemukan di PATH. Jalankan '.\laporan.ps1 setup' atau pasang Typst terlebih dahulu."
     }
 
-    $inputFiles = @("cover.md") + (Get-ChildItem -Path "chapters" -Filter "bab*.md" | Sort-Object Name | ForEach-Object { $_.FullName })
-    $presetOpt = ""
-    if (Test-Path "metadata.yml") {
-        $content = Get-Content "metadata.yml" -Raw
-        if ($content -match "(?:preset|margin_preset)\s*:\s*[`"']?([a-zA-Z0-9_-]+)[`"']?") {
-            $presetName = $matches[1]
-            if (Test-Path "presets\$presetName.yml") {
-                $presetOpt = "--metadata-file=presets\$presetName.yml"
-            }
+    $workDir = Resolve-BuildDir $TargetDir
+    Push-Location $workDir
+    try {
+        if (-not (Test-Path "chapters")) {
+            throw "Direktori chapters/ tidak ditemukan di $workDir."
         }
-    }
 
-    $pandocArgs = @()
-    $pandocArgs += $inputFiles
-    $pandocArgs += "--template=template.typ"
-    if ($presetOpt) { $pandocArgs += $presetOpt }
-    $pandocArgs += "--metadata-file=metadata.yml"
-    $pandocArgs += "--citeproc"
-    $pandocArgs += "--bibliography=references.bib"
-    $pandocArgs += "--csl=apa.csl"
-    $pandocArgs += "--metadata=reference-section-title=DAFTAR PUSTAKA"
-    $pandocArgs += "--top-level-division=chapter"
-    $pandocArgs += "--pdf-engine=typst"
-    $pandocArgs += "--no-highlight"
-    $pandocArgs += @("-o", "Laporan.pdf")
+        $cfg = Resolve-BuildConfig
+        $pandocArgs = @()
+        $pandocArgs += $cfg.InputFiles
+        $pandocArgs += "--template=template.typ"
+        if ($cfg.PresetOpt) { $pandocArgs += $cfg.PresetOpt }
+        $pandocArgs += "--metadata-file=metadata.yml"
+        $pandocArgs += "--citeproc"
+        $pandocArgs += "--bibliography=references.bib"
+        $pandocArgs += "--csl=$($cfg.CslFile)"
+        $pandocArgs += "--metadata=reference-section-title=DAFTAR PUSTAKA"
+        $pandocArgs += "--top-level-division=$($cfg.TopDiv)"
+        $pandocArgs += "--pdf-engine=typst"
+        $pandocArgs += "--no-highlight"
+        $pandocArgs += @("-o", "Laporan.pdf")
 
-    & pandoc $pandocArgs
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host ""
-        Write-Host "=== PDF BERHASIL DIBUAT ===" -ForegroundColor Green
-        Write-Host "Lokasi: $(Get-Location)\Laporan.pdf" -ForegroundColor Cyan
-    } else {
-        throw "Kompilasi PDF gagal (exit code $LASTEXITCODE)."
+        & pandoc $pandocArgs
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host ""
+            Write-Host "=== PDF BERHASIL DIBUAT ===" -ForegroundColor Green
+            Write-Host "Lokasi: $(Get-Location)\Laporan.pdf" -ForegroundColor Cyan
+        } else {
+            throw "Kompilasi PDF gagal (exit code $LASTEXITCODE)."
+        }
+    } finally {
+        Pop-Location
     }
 }
 
 function Cmd-Build-DOCX {
+    param ([string]$TargetDir = "")
     Show-Banner
     Write-Host "Membangun Dokumen Microsoft Word (DOCX Multi-Pass)..." -ForegroundColor Blue
 
@@ -219,78 +303,78 @@ function Cmd-Build-DOCX {
         throw "Pandoc tidak ditemukan di PATH. Jalankan '.\laporan.ps1 setup' atau pasang Pandoc terlebih dahulu."
     }
 
-    if (-not (Test-Path "chapters")) {
-        throw "Direktori chapters/ tidak ditemukan."
-    }
-
     $pyCmd = Get-PythonCommand
     if (-not $pyCmd) {
         throw "Python 3 dibutuhkan untuk memproses DOCX."
     }
 
-    $inputFiles = @("cover.md") + (Get-ChildItem -Path "chapters" -Filter "bab*.md" | Sort-Object Name | ForEach-Object { $_.FullName })
-    $presetOpt = ""
-    if (Test-Path "metadata.yml") {
-        $content = Get-Content "metadata.yml" -Raw
-        if ($content -match "(?:preset|margin_preset)\s*:\s*[`"']?([a-zA-Z0-9_-]+)[`"']?") {
-            $presetName = $matches[1]
-            if (Test-Path "presets\$presetName.yml") {
-                $presetOpt = "--metadata-file=presets\$presetName.yml"
-            }
-        }
-    }
-
-    $tmpDocx = [System.IO.Path]::GetTempFileName() + ".docx"
-    $sectDocx = [System.IO.Path]::GetTempFileName() + ".docx"
-
+    $workDir = Resolve-BuildDir $TargetDir
+    Push-Location $workDir
     try {
-        $pandocArgs = @()
-        $pandocArgs += $inputFiles
-        if ($presetOpt) { $pandocArgs += $presetOpt }
-        $pandocArgs += "--metadata-file=metadata.yml"
-        $pandocArgs += "--citeproc"
-        $pandocArgs += "--bibliography=references.bib"
-        $pandocArgs += "--csl=apa.csl"
-        $pandocArgs += "--metadata=reference-section-title=DAFTAR PUSTAKA"
-        $pandocArgs += "--top-level-division=chapter"
-        $pandocArgs += "--reference-doc=reference.docx"
-        $pandocArgs += "--lua-filter=docx.lua"
-        $pandocArgs += @("-o", $tmpDocx)
-
-        & pandoc $pandocArgs
-        if ($LASTEXITCODE -ne 0) {
-            throw "Kompilasi Pandoc ke DOCX gagal (exit code $LASTEXITCODE)."
+        if (-not (Test-Path "chapters")) {
+            throw "Direktori chapters/ tidak ditemukan di $workDir."
         }
 
-        & $pyCmd scripts/finalize-docx.py $tmpDocx $sectDocx
-        if ($LASTEXITCODE -ne 0) {
-            throw "Pemrosesan struktur DOCX gagal (exit code $LASTEXITCODE)."
-        }
-        & $pyCmd scripts/docx-pagenum.py $sectDocx Laporan.docx
-        if ($LASTEXITCODE -ne 0) {
-            throw "Finalisasi nomor halaman DOCX gagal (exit code $LASTEXITCODE)."
-        }
+        $cfg = Resolve-BuildConfig
+        $tmpDocx = [System.IO.Path]::GetTempFileName() + ".docx"
+        $sectDocx = [System.IO.Path]::GetTempFileName() + ".docx"
 
-        if (Test-Path "Laporan.docx") {
-            Write-Host ""
-            Write-Host "=== DOCX BERHASIL DIBUAT ===" -ForegroundColor Green
-            Write-Host "Lokasi: $(Get-Location)\Laporan.docx" -ForegroundColor Cyan
-        } else {
-            throw "Build DOCX berakhir tanpa menghasilkan Laporan.docx."
+        $finalizeScript = if (Test-Path "scripts\finalize-docx.py") { "scripts\finalize-docx.py" } else { Join-Path $PSScriptRoot "scripts\finalize-docx.py" }
+        $pagenumScript = if (Test-Path "scripts\docx-pagenum.py") { "scripts\docx-pagenum.py" } else { Join-Path $PSScriptRoot "scripts\docx-pagenum.py" }
+
+        try {
+            $pandocArgs = @()
+            $pandocArgs += $cfg.InputFiles
+            if ($cfg.PresetOpt) { $pandocArgs += $cfg.PresetOpt }
+            $pandocArgs += "--metadata-file=metadata.yml"
+            $pandocArgs += "--citeproc"
+            $pandocArgs += "--bibliography=references.bib"
+            $pandocArgs += "--csl=$($cfg.CslFile)"
+            $pandocArgs += "--metadata=reference-section-title=DAFTAR PUSTAKA"
+            $pandocArgs += "--top-level-division=$($cfg.TopDiv)"
+            $pandocArgs += "--reference-doc=reference.docx"
+            $pandocArgs += "--lua-filter=docx.lua"
+            $pandocArgs += @("-o", $tmpDocx)
+
+            & pandoc $pandocArgs
+            if ($LASTEXITCODE -ne 0) {
+                throw "Kompilasi Pandoc ke DOCX gagal (exit code $LASTEXITCODE)."
+            }
+
+            & $pyCmd $finalizeScript $tmpDocx $sectDocx
+            if ($LASTEXITCODE -ne 0) {
+                throw "Pemrosesan struktur DOCX gagal (exit code $LASTEXITCODE)."
+            }
+            & $pyCmd $pagenumScript $sectDocx Laporan.docx
+            if ($LASTEXITCODE -ne 0) {
+                throw "Finalisasi nomor halaman DOCX gagal (exit code $LASTEXITCODE)."
+            }
+
+            if (Test-Path "Laporan.docx") {
+                Write-Host ""
+                Write-Host "=== DOCX BERHASIL DIBUAT ===" -ForegroundColor Green
+                Write-Host "Lokasi: $(Get-Location)\Laporan.docx" -ForegroundColor Cyan
+            } else {
+                throw "Build DOCX berakhir tanpa menghasilkan Laporan.docx."
+            }
+        } finally {
+            Remove-Item -Force -ErrorAction SilentlyContinue $tmpDocx, $sectDocx
         }
     } finally {
-        Remove-Item -Force -ErrorAction SilentlyContinue $tmpDocx, $sectDocx
+        Pop-Location
     }
 }
 
 function Cmd-Build {
+    param ([string]$TargetDir = "")
     Show-Banner
     Write-Host "[1/2] Membangun Dokumen PDF (Typst Engine)..." -ForegroundColor Blue
-    Cmd-Build-PDF
+    Cmd-Build-PDF $TargetDir
     Write-Host ""
     Write-Host "[2/2] Membangun Dokumen Microsoft Word (DOCX Multi-Pass)..." -ForegroundColor Blue
-    Cmd-Build-DOCX
-    if (-not (Test-Path "Laporan.pdf") -or -not (Test-Path "Laporan.docx")) {
+    Cmd-Build-DOCX $TargetDir
+    $workDir = Resolve-BuildDir $TargetDir
+    if (-not (Test-Path (Join-Path $workDir "Laporan.pdf")) -or -not (Test-Path (Join-Path $workDir "Laporan.docx"))) {
         throw "Build belum menghasilkan PDF dan DOCX yang diperlukan."
     }
     Write-Host ""
@@ -606,12 +690,12 @@ if ($Arg2) { $extraArgs += $Arg2 }
 if ($RemainingArgs) { $extraArgs += $RemainingArgs }
 
 switch ($Command.ToLower()) {
-    "build"  { Cmd-Build }
-    "pdf"    { Cmd-Build-PDF }
-    "docx"   { Cmd-Build-DOCX }
+    "build"  { Cmd-Build $SubCommand }
+    "pdf"    { Cmd-Build-PDF $SubCommand }
+    "docx"   { Cmd-Build-DOCX $SubCommand }
     "init"   { Cmd-Init }
-    "import" { & (Get-Python-Command) (Join-Path $PSScriptRoot "scripts\ingest.py") @extraArgs }
-    "ingest" { & (Get-Python-Command) (Join-Path $PSScriptRoot "scripts\ingest.py") @extraArgs }
+    "import" { & (Get-PythonCommand) (Join-Path $PSScriptRoot "scripts\ingest.py") @extraArgs }
+    "ingest" { & (Get-PythonCommand) (Join-Path $PSScriptRoot "scripts\ingest.py") @extraArgs }
     "stats"  { Cmd-Stats $extraArgs }
     "audit"     { Cmd-Audit $extraArgs }
     "citations" { Cmd-Citations $extraArgs }
