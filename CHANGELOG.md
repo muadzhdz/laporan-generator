@@ -6,6 +6,17 @@ Format dokumen ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id
 
 ## [Unreleased]
 
+## [4.0.2] - 2026-12-17
+
+### Fixed
+- Perbaikan bug lintas platform CLI, PowerShell (`laporan.ps1`), MCP (`laporan_verify_citations`), `initProject`, `setup`/`uninstall`, serta parser YAML, BibTeX, doctor, dan DOCX (#11).
+
+### Changed
+- Pembaruan konteks AI Engineering Loop ke `4.4.2` dan penambahan `AGENTS.md` (#12).
+- Bump versi paket, CLI, MCP, dan dokumentasi ke `4.0.2`.
+
+---
+
 ## [4.0.1] - 2026-11-30
 
 ### Fixed
