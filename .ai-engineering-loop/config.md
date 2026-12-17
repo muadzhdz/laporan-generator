@@ -8,6 +8,8 @@
   - Python
   - Bash
   - PowerShell
+  - Typst
+  - Lua
 - **frameworks**:
   - Node.js standard library
 - **package_manager**: "npm"

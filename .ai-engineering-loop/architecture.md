@@ -8,13 +8,14 @@ Architecture for laporan-generator, an npm-distributed academic document generat
 - `templates/default/` and `presets/`: Document templates and configurable academic formats.
 - `build.sh`, `build-docx.sh`, `laporan`, `laporan.ps1`: PDF/DOCX build pipeline and platform helpers.
 - `scripts/`: Python utilities for validation, import, audit, stats, and document analysis.
-- `docs/`, `examples/`, and `.agents/skills/`: User guidance, buildable samples, and synchronized agent resources.
+- `docs/`, `examples/`, `completions/`, and `.agents/skills/`: User guidance, buildable samples, shell completions, and synchronized agent resources.
 
 ## Document Flow
 Markdown chapters and `metadata.yml` are processed by Pandoc. PDF output uses Typst; DOCX output uses Pandoc/OpenXML filters. Optional CLI commands use Python utilities and the MCP server.
 
 ## Discovered Top-Level Directories
 - `bin/`
+- `completions/`
 - `docs/`
 - `examples/`
 - `lib/`

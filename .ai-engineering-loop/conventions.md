@@ -11,4 +11,5 @@
 ## Forbidden Anti-Patterns
 - Zero speculative TODOs or orphan dead code in production pull requests.
 - Zero commented-out legacy logic; rely on version control for history.
-- Do not commit secrets or machine-specific credentials.
+- Never commit private secrets, passwords, or API keys.
+- Do not make unsolicited renovations outside the active Goal Contract scope.
