@@ -457,6 +457,20 @@ class TestAuditRegressionFixes(unittest.TestCase):
         self.assertIn('<w:pgNumType w:fmt="lowerRoman" w:start="1"/>', new_xml)
         self.assertIn('<w:pgNumType w:fmt="decimal" w:start="1"/>', new_xml)
 
+    def test_doctor_ignores_remote_images_and_fenced_code_anomalies(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            md_path = os.path.join(tmpdir, "bab1.md")
+            with open(md_path, "w", encoding="utf-8") as f:
+                f.write(
+                    "![Remote](https://example.com/diagram.png)\n"
+                    "```markdown\n![Fake](missing-in-code.png)\n## 1.1 Heading Dalam Code Block\n```\n"
+                )
+            total_imgs, broken_imgs = report_doctor.check_images([md_path])
+            anomalies = report_doctor.check_style_anomalies([md_path])
+            self.assertEqual(total_imgs, 1)
+            self.assertEqual(broken_imgs, [])
+            self.assertEqual(anomalies, [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

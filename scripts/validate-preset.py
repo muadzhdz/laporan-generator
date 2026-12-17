@@ -122,17 +122,23 @@ def main():
 
     args = parser.parse_args()
 
+    presets_dir = args.dir
+    if presets_dir == "presets" and not os.path.isdir(presets_dir):
+        pkg_presets = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "presets")
+        if os.path.isdir(pkg_presets):
+            presets_dir = pkg_presets
+
     target_files = []
     if args.all or not args.files:
-        target_files = sorted(glob.glob(os.path.join(args.dir, "*.yml")))
+        target_files = sorted(glob.glob(os.path.join(presets_dir, "*.yml")))
     else:
         for f in args.files:
             if not f.endswith(".yml"):
-                f = os.path.join(args.dir, f"{f}.yml")
+                f = os.path.join(presets_dir, f"{f}.yml")
             target_files.append(f)
 
     if not target_files:
-        print(f"[WARN] Tidak ada berkas preset YAML yang ditemukan di '{args.dir}'.")
+        print(f"[WARN] Tidak ada berkas preset YAML yang ditemukan di '{presets_dir}'.")
         sys.exit(0)
 
     print("=" * 60)

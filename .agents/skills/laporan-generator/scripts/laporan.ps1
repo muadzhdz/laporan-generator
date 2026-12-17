@@ -464,29 +464,47 @@ preset: "$escPreset"
     Write-Host "Jalankan '.\laporan.ps1 build' untuk mulai menghasilkan laporan." -ForegroundColor Cyan
 }
 
+function Resolve-ScriptPath {
+    param ([string]$RelPath)
+    if (Test-Path $RelPath) { return $RelPath }
+    $fallback = Join-Path $PSScriptRoot $RelPath
+    if (Test-Path $fallback) { return $fallback }
+    return $RelPath
+}
+
+function Resolve-PresetsDir {
+    if (Test-Path "presets") { return "presets" }
+    $fallback = Join-Path $PSScriptRoot "presets"
+    if (Test-Path $fallback) { return $fallback }
+    return "presets"
+}
+
 function Cmd-Test {
     Show-Banner
     Write-Host "Menjalankan Test Suite..." -ForegroundColor Blue
     $gitBash = "C:\Program Files\Git\bin\bash.exe"
     $bashCmd = if (Test-Path $gitBash) { $gitBash } elseif ((Get-Command "bash" -ErrorAction SilentlyContinue) -and (Get-Command "bash").Source -notmatch "system32\\bash\.exe") { "bash" } else { "" }
+    $testSh = Resolve-ScriptPath "test.sh"
+    $valScript = Resolve-ScriptPath "scripts\validate-preset.py"
+    $unitScript = Resolve-ScriptPath "scripts\test_scripts.py"
     $prevPref = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try {
-        if ($bashCmd -and (Test-Path "test.sh")) {
-            & $bashCmd test.sh
+        if ($bashCmd -and (Test-Path $testSh)) {
+            & $bashCmd $testSh
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         } else {
             $pyCmd = Get-PythonCommand
             if ($pyCmd) {
                 Write-Host "Menjalankan validasi skema preset..." -ForegroundColor Blue
-                if (Test-Path "scripts/validate-preset.py") {
-                    & $pyCmd scripts/validate-preset.py --all
+                if (Test-Path $valScript) {
+                    & $pyCmd $valScript --all
                     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 }
-                if (Test-Path "scripts/test_scripts.py") {
+                if (Test-Path $unitScript) {
                     Write-Host ""
                     Write-Host "Menjalankan unit test skrip Python..." -ForegroundColor Blue
-                    & $pyCmd scripts/test_scripts.py
+                    & $pyCmd $unitScript
                     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 }
             } else {
@@ -501,13 +519,14 @@ function Cmd-Test {
 function Cmd-Preset {
     param ($Sub, $P1, $P2)
     $pyCmd = Get-PythonCommand
+    $presetsDir = Resolve-PresetsDir
 
     switch ($Sub) {
         "list" {
             Show-Banner
             Write-Host "Daftar Preset Format Kampus Tersedia:" -ForegroundColor Blue
             Write-Host ""
-            Get-ChildItem -Path "presets" -Filter "*.yml" | ForEach-Object {
+            Get-ChildItem -Path $presetsDir -Filter "*.yml" | ForEach-Object {
                 $presetId = $_.BaseName
                 $name = (Select-String -Path $_.FullName -Pattern "^\s*name:\s*`"?(.*?)`"?\s*$" | Select-Object -First 1).Matches.Groups[1].Value
                 $desc = (Select-String -Path $_.FullName -Pattern "^\s*description:\s*`"?(.*?)`"?\s*$" | Select-Object -First 1).Matches.Groups[1].Value
@@ -518,7 +537,7 @@ function Cmd-Preset {
         }
         "show" {
             if (-not $P1) { Write-Host "Error: Sebutkan ID preset. Contoh: .\laporan.ps1 preset show itb-ta" -ForegroundColor Red; return }
-            $file = "presets\$P1.yml"
+            $file = Join-Path $presetsDir "$P1.yml"
             if (Test-Path $file) {
                 Show-Banner
                 Write-Host "Konfigurasi Preset: $P1" -ForegroundColor Cyan
@@ -531,7 +550,7 @@ function Cmd-Preset {
         }
         "apply" {
             if (-not $P1) { Write-Host "Error: Sebutkan ID preset. Contoh: .\laporan.ps1 preset apply itb-ta" -ForegroundColor Red; return }
-            $file = "presets\$P1.yml"
+            $file = Join-Path $presetsDir "$P1.yml"
             if (-not (Test-Path $file)) { Write-Host "Preset '$P1' tidak ditemukan." -ForegroundColor Red; return }
             if (-not (Test-Path "metadata.yml")) { Write-Host "metadata.yml tidak ditemukan." -ForegroundColor Red; return }
 
@@ -546,20 +565,22 @@ function Cmd-Preset {
         }
         "validate" {
             if (-not $pyCmd) { Write-Host "Error: Python 3 tidak ditemukan." -ForegroundColor Red; return }
+            $valScript = Resolve-ScriptPath "scripts\validate-preset.py"
             if ($P1) {
                 $tgt = $P1
-                if (Test-Path "presets\$tgt.yml") { $tgt = "presets\$tgt.yml" }
-                & $pyCmd scripts/validate-preset.py $tgt
+                $candidate = Join-Path $presetsDir "$tgt.yml"
+                if (Test-Path $candidate) { $tgt = $candidate }
+                & $pyCmd $valScript $tgt
             } else {
-                & $pyCmd scripts/validate-preset.py --all
+                & $pyCmd $valScript --all
             }
         }
         "diff" {
             if (-not $P1) { Write-Host "Error: Sebutkan setidaknya 1 preset untuk dibandingkan." -ForegroundColor Red; return }
-            $f1 = "presets\$P1.yml"
+            $f1 = Join-Path $presetsDir "$P1.yml"
             if (-not (Test-Path $f1)) { Write-Host "Preset '$P1' tidak ditemukan." -ForegroundColor Red; return }
             if ($P2) {
-                $f2 = "presets\$P2.yml"
+                $f2 = Join-Path $presetsDir "$P2.yml"
                 if (-not (Test-Path $f2)) { Write-Host "Preset '$P2' tidak ditemukan." -ForegroundColor Red; return }
                 Compare-Object (Get-Content $f1) (Get-Content $f2)
             } else {
@@ -570,14 +591,15 @@ function Cmd-Preset {
                         $curr = $matches[1]
                     }
                 }
-                $f2 = "presets\$curr.yml"
+                $f2 = Join-Path $presetsDir "$curr.yml"
                 Compare-Object (Get-Content $f2) (Get-Content $f1)
             }
         }
         "scan" {
             if (-not $pyCmd) { Write-Host "Error: Python 3 tidak ditemukan." -ForegroundColor Red; return }
             if (-not $P1) { Write-Host "Error: Masukkan path file PDF pedoman kampus." -ForegroundColor Red; return }
-            & $pyCmd scripts/scan-preset.py $P1 $P2
+            $scanScript = Resolve-ScriptPath "scripts\scan-preset.py"
+            & $pyCmd $scanScript $P1 $P2
         }
         default {
             Write-Host "Gunakan: .\laporan.ps1 preset [list | show <id> | apply <id> | validate | diff <id> | scan <file>]" -ForegroundColor Yellow
@@ -595,7 +617,7 @@ function Cmd-Stats {
     param([string[]]$ArgsList)
     $pyCmd = Get-PythonCommand
     if ($pyCmd) {
-        & $pyCmd scripts/report-stats.py @ArgsList
+        & $pyCmd (Resolve-ScriptPath "scripts\report-stats.py") @ArgsList
     } else {
         Write-Host "Error: Python 3 tidak ditemukan." -ForegroundColor Red
     }
@@ -605,7 +627,7 @@ function Cmd-Audit {
     param([string[]]$ArgsList)
     $pyCmd = Get-PythonCommand
     if ($pyCmd) {
-        & $pyCmd (Join-Path $PSScriptRoot "scripts\audit-forensics.py") @ArgsList
+        & $pyCmd (Resolve-ScriptPath "scripts\audit-forensics.py") @ArgsList
     } else {
         Write-Host "Error: Python 3 tidak ditemukan." -ForegroundColor Red
     }
@@ -617,7 +639,7 @@ function Cmd-Citations {
     if ($pyCmd) {
         if ($ArgsList -contains "verify") {
             $filtered = $ArgsList | Where-Object { $_ -ne "verify" }
-            & $pyCmd (Join-Path $PSScriptRoot "scripts\verify-citations.py") @filtered
+            & $pyCmd (Resolve-ScriptPath "scripts\verify-citations.py") @filtered
         } else {
             Write-Host "Penggunaan: .\laporan.ps1 citations verify [--bib path\to\references.bib]" -ForegroundColor Yellow
         }
@@ -630,7 +652,7 @@ function Cmd-Doctor {
     param([string[]]$ArgsList)
     $pyCmd = Get-PythonCommand
     if ($pyCmd) {
-        & $pyCmd scripts/report-doctor.py @ArgsList
+        & $pyCmd (Resolve-ScriptPath "scripts\report-doctor.py") @ArgsList
     } else {
         Write-Host "Error: Python 3 tidak ditemukan." -ForegroundColor Red
     }
@@ -640,7 +662,7 @@ function Cmd-Bundle {
     param([string[]]$ArgsList)
     $pyCmd = Get-PythonCommand
     if ($pyCmd) {
-        & $pyCmd scripts/bundle.py @ArgsList
+        & $pyCmd (Resolve-ScriptPath "scripts\bundle.py") @ArgsList
     } else {
         Write-Host "Error: Python 3 tidak ditemukan." -ForegroundColor Red
     }

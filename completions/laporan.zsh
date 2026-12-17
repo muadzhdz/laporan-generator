@@ -23,6 +23,7 @@ _laporan() {
         'view:Buka Laporan.pdf di viewer'
         'watch:Pantau berkas dan auto-rebuild'
         'clean:Bersihkan berkas sementara'
+        'version:Tampilkan versi CLI'
         'help:Tampilkan panduan bantuan'
     )
 

@@ -88,12 +88,21 @@ def check_images(markdown_files):
     total_images = 0
     for mf in markdown_files:
         with open(mf, "r", encoding="utf-8", errors="ignore") as f:
+            in_code_block = False
             for line_no, line in enumerate(f, 1):
+                stripped = line.lstrip()
+                if stripped.startswith("```") or stripped.startswith("~~~"):
+                    in_code_block = not in_code_block
+                    continue
+                if in_code_block:
+                    continue
                 clean_line = re.sub(r"`.*?`", "", line)
                 matches = re.findall(r"!\[.*?\]\((.*?)\)", clean_line)
                 for img_path in matches:
                     total_images += 1
                     clean_path = img_path.split()[0].strip("<>\"'")
+                    if clean_path.startswith(("http://", "https://", "data:")):
+                        continue
                     if not os.path.isfile(clean_path):
                         broken_images.append((clean_path, os.path.basename(mf), line_no))
     return total_images, broken_images
@@ -106,10 +115,15 @@ def check_style_anomalies(markdown_files):
 
     for mf in markdown_files:
         with open(mf, "r", encoding="utf-8", errors="ignore") as f:
+            in_code_block = False
             for line_no, line in enumerate(f, 1):
+                stripped = line.lstrip()
+                if stripped.startswith("```") or stripped.startswith("~~~"):
+                    in_code_block = not in_code_block
+                    continue
                 if box_draw_regex.search(line):
                     anomalies.append((os.path.basename(mf), line_no, "Karakter box-drawing terdeteksi (gunakan tabel/ASCII)"))
-                if manual_num_regex.search(line):
+                if not in_code_block and manual_num_regex.search(line):
                     anomalies.append((os.path.basename(mf), line_no, f"Manual numbering di heading: '{line.strip()}'"))
     return anomalies
 
