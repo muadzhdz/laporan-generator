@@ -1,0 +1,64 @@
+name: Bug Report
+description: Laporkan error atau perilaku tidak sesuai pada CLI, MCP server, atau pipeline build PDF/DOCX
+title: "[BUG] "
+labels:
+  - bug
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Deskripsi Singkat Bug
+      description: Jelaskan masalah yang terjadi dan apa perilaku yang diharapkan.
+      placeholder: Saat menjalankan `laporan build`, muncul error ...
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Langkah Reproduksi
+      description: Tuliskan perintah dan langkah minimal agar bug dapat direproduksi.
+      placeholder: |
+        1. Jalankan `laporan init my-report --preset standard`
+        2. Jalankan `laporan build`
+        3. Error muncul pada tahap ...
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Sistem Operasi
+      options:
+        - Linux
+        - macOS
+        - Windows (PowerShell)
+        - Windows (WSL)
+    validations:
+      required: true
+  - type: dropdown
+    id: method
+    attributes:
+      label: Metode Instalasi / Eksekusi
+      options:
+        - npm CLI (`laporan-generator`)
+        - MCP Server (`laporan-mcp`)
+        - Nix Flake (`nix develop`)
+        - Docker
+        - Script Lokal (`./laporan` / `./build.sh` / `./laporan.ps1`)
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output `laporan doctor` / Versi Toolchain
+      description: Tempelkan output `laporan doctor` atau sebutkan versi Node.js, Python, Pandoc, dan Typst.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log Error Terminal
+      description: Tempelkan pesan error lengkap dari terminal.
+      render: text
+    validations:
+      required: true

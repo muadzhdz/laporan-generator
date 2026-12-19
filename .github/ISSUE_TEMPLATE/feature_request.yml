@@ -1,0 +1,27 @@
+name: Feature Request
+description: Usulkan fitur baru atau peningkatan untuk CLI, MCP server, Typst/DOCX pipeline, atau dokumentasi
+title: "[FEAT] "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Masalah atau Kebutuhan
+      description: Jelaskan kendala atau skenario penggunaan yang ingin diselesaikan.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Solusi yang Diusulkan
+      description: Jelaskan fitur atau perubahan perilaku yang diharapkan.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatif atau Referensi Tambahan
+      description: Sebutkan workaround saat ini, contoh keluaran Typst/DOCX, atau referensi relevan lainnya.
+    validations:
+      required: false
