@@ -1,16 +1,17 @@
-## Catatan Sebelum Membuka Pull Request
-Pull Request ini ditujukan untuk perbaikan bug, penambahan fitur, preset kampus/jurnal, atau pembaruan dokumentasi pada `laporan-generator`. Jangan membuka PR ke repositori upstream untuk menyimpan tugas kuliah atau dokumen laporan pribadi pada fork Anda.
+## Before Opening a Pull Request
+This Pull Request targets bug fixes, features, academic presets, or documentation improvements for `nyerast`. Do not open upstream PRs containing personal coursework or private thesis drafts from a fork.
 
-## Deskripsi Perubahan
-Jelaskan perubahan yang dilakukan dan alasannya.
+## Summary of Changes
+Describe what changed and why.
 
-## Issue Terkait
+## Related Issue
 Fixes #
 
-## Checklist Verifikasi Kontributor
-- [ ] Seluruh pengujian lokal lulus (`./test.sh` atau `make test`).
-- [ ] Unit test Python lulus (`python3 scripts/test_scripts.py`).
-- [ ] Pengujian integrasi MCP lulus (`node tests/test_mcp.js`).
-- [ ] Jika mengubah berkas kanonik (`scripts/`, `presets/`, `docs/`, `templates/default/`, `build*.sh`, `laporan*`), sinkronisasi resource internal sudah dijalankan (`node -e "require('./lib/sync-hosts').syncInternalResources(process.cwd())"`).
-- [ ] Dokumentasi terkait (`README.md`, `docs/`, atau `docs/preset-sources.md`) sudah diperbarui bila relevan.
-- [ ] Perubahan tidak mematahkan paritas lintas platform (Linux, macOS, Windows PowerShell).
+## Contributor Verification Checklist
+- [ ] Full local test suite passes (`./test.sh`).
+- [ ] Node.js engine and CLI tests pass (`node tests/test_engine.js`).
+- [ ] Python unit tests pass (`python3 scripts/test_scripts.py`).
+- [ ] MCP server integration tests pass (`node tests/test_mcp.js`).
+- [ ] If canonical files changed (`scripts/`, `presets/`, `docs/`, `templates/default/`), internal agent resources are synchronized (`node -e "require('./lib/sync-hosts').syncInternalResources(process.cwd())"`).
+- [ ] Relevant documentation is updated where applicable.
+- [ ] Changes preserve cross-platform parity across Linux, macOS, and Windows.

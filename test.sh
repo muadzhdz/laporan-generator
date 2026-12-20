@@ -15,7 +15,7 @@ if ! command -v python3 >/dev/null 2>&1 || ! python3 -V >/dev/null 2>&1; then
 fi
 export PYTHONUTF8=1
 
-echo "=== Test Suite: Laporan Generator ==="
+echo "=== Test Suite: Nyerast ==="
 echo ""
 
 echo "[T1] Dependency check"
@@ -34,8 +34,8 @@ echo "[T2] File structure check"
 for f in cover.md template.typ metadata.yml references.bib reference.docx docx.lua; do
   if [ -f "$TPL_DIR/$f" ]; then pass "$f ditemukan ($TPL_DIR)"; else fail "$f tidak ada di $TPL_DIR"; fi
 done
-for f in build.sh Makefile laporan laporan.ps1; do
-  if [ -f "$f" ]; then pass "$f ditemukan (root)"; else fail "$f tidak ada di root"; fi
+for f in bin/nyerast.js bin/mcp-server.js lib/build.js lib/preset.js lib/clean.js lib/view.js lib/watch.js; do
+  if [ -f "$f" ]; then pass "$f found (root)"; else fail "$f missing at root"; fi
 done
 if [ -d "$TPL_DIR/chapters" ] && ls "$TPL_DIR/chapters"/bab*.md &>/dev/null; then
   pass "Konten laporan ditemukan ($TPL_DIR/chapters/)"
@@ -66,7 +66,7 @@ if [ -f docker-compose.yml ]; then pass "docker-compose.yml ada"; else fail "doc
 echo ""
 
 echo "[T7] Build PDF"
-if ./build.sh "$TPL_DIR"; then
+if node bin/nyerast.js pdf "$TPL_DIR"; then
   pass "Build sukses"
   PDF_FILE="$TPL_DIR/Laporan.pdf"
   [ -f Laporan.pdf ] && PDF_FILE="Laporan.pdf"
@@ -127,19 +127,19 @@ else
 fi
 echo ""
 
-echo "[T12] Makefile targets check"
-if grep -q 'init:' Makefile 2>/dev/null && grep -q 'view:' Makefile 2>/dev/null; then
-  pass "Makefile memiliki target init dan view"
+echo "[T12] Core Node.js CLI commands check"
+if node bin/nyerast.js help | grep -q 'init' && node bin/nyerast.js help | grep -q 'view'; then
+  pass "nyerast CLI exposes init and view commands"
 else
-  fail "Makefile tidak memiliki target init atau view"
+  fail "nyerast CLI missing init or view command"
 fi
 echo ""
 
 echo "[T13] Recursive image processing check"
-if grep -q 'find.*gambar' build.sh 2>/dev/null; then
-  pass "build.sh mendukung pemrosesan gambar rekursif (find)"
+if grep -q 'flattenPngAlpha' lib/build.js 2>/dev/null; then
+  pass "lib/build.js supports recursive PNG alpha flattening"
 else
-  fail "build.sh belum mendukung pemrosesan gambar rekursif"
+  fail "lib/build.js missing recursive PNG processing"
 fi
 echo ""
 
@@ -163,16 +163,16 @@ fi
 echo ""
 
 echo "[T15] Typst engine check"
-if grep -q -- '--pdf-engine=typst' build.sh 2>/dev/null; then
-  pass "build.sh menggunakan pdf-engine typst"
+if grep -q -- '--pdf-engine=typst' lib/build.js 2>/dev/null; then
+  pass "lib/build.js uses --pdf-engine=typst"
 else
-  fail "build.sh belum menggunakan pdf-engine typst"
+  fail "lib/build.js missing --pdf-engine=typst"
 fi
 echo ""
 
 echo "[T16] DOCX export check"
 if command -v unzip &>/dev/null; then
-  if ./build-docx.sh "$TPL_DIR" >/dev/null 2>&1 || (command -v make >/dev/null 2>&1 && make docx >/dev/null 2>&1); then
+  if node bin/nyerast.js docx "$TPL_DIR" >/dev/null 2>&1; then
     pass "build-docx sukses"
     DOCX_FILE="$TPL_DIR/Laporan.docx"
     [ -f Laporan.docx ] && DOCX_FILE="Laporan.docx"
@@ -306,20 +306,20 @@ fi
 echo ""
 
 echo "[T17] CLI Helper and Preset Guide check"
-if [ -x "./laporan" ]; then
-  pass "./laporan dapat dieksekusi"
+if [ -x "bin/nyerast.js" ]; then
+  pass "bin/nyerast.js is executable"
 else
-  fail "./laporan bukan berkas executable"
+  fail "bin/nyerast.js is not executable"
 fi
-if [ -f "./laporan.ps1" ]; then
-  pass "./laporan.ps1 (PowerShell helper Windows) tersedia"
+if [ ! -e "build.sh" ] && [ ! -e "laporan" ] && [ ! -e "laporan.ps1" ] && [ ! -e "Makefile" ]; then
+  pass "legacy shell and PowerShell orchestrators removed"
 else
-  fail "./laporan.ps1 tidak ditemukan"
+  fail "legacy shell or PowerShell orchestrator still exists"
 fi
-if ./laporan help | grep -q "LAPORAN GENERATOR CLI"; then
-  pass "./laporan help menampilkan panduan CLI"
+if node bin/nyerast.js help | grep -q "NYERAST CLI"; then
+  pass "nyerast help prints CLI guide"
 else
-  fail "./laporan help gagal"
+  fail "nyerast help failed"
 fi
 if grep -q "doc-margin" "$TPL_DIR/template.typ"; then
   pass "template.typ mendukung preset margin"
@@ -346,25 +346,25 @@ for p in standard.yml skripsi-4433.yml ui-skripsi.yml itb-ta.yml ugm-skripsi.yml
     fail "Preset $p tidak ditemukan"
   fi
 done
-if ./laporan preset list | grep -q "itb-ta"; then
-  pass "./laporan preset list menampilkan preset kampus"
+if node bin/nyerast.js preset list | grep -q "itb-ta"; then
+  pass "nyerast preset list shows presets"
 else
-  fail "./laporan preset list gagal menampilkan preset kampus"
+  fail "nyerast preset list failed"
 fi
-if ./laporan preset show ui-skripsi | grep -q "Universitas Indonesia"; then
-  pass "./laporan preset show menampilkan konfigurasi preset"
+if node bin/nyerast.js preset show ui-skripsi | grep -q "Universitas Indonesia"; then
+  pass "nyerast preset show displays preset configuration"
 else
-  fail "./laporan preset show gagal"
+  fail "nyerast preset show failed"
 fi
 if [ -f "docs/preset-schema.md" ]; then
-  pass "docs/preset-schema.md tersedia"
+  pass "docs/preset-schema.md available"
 else
-  fail "docs/preset-schema.md tidak ditemukan"
+  fail "docs/preset-schema.md missing"
 fi
-if grep -q 'presets' build.sh && grep -q 'presets' Makefile; then
-  pass "build.sh dan Makefile mendukung pemrosesan preset dinamis"
+if grep -q 'presets' lib/build.js && grep -q 'presets' lib/preset.js; then
+  pass "lib/build.js and lib/preset.js support dynamic preset resolution"
 else
-  fail "build.sh atau Makefile belum mendukung preset dinamis"
+  fail "lib/build.js or lib/preset.js missing dynamic preset resolution"
 fi
 echo ""
 
@@ -412,15 +412,15 @@ if python3 scripts/validate-preset.py --all >/dev/null 2>&1; then
 else
   fail "Terdapat preset bawaan yang tidak valid skemanya"
 fi
-if ./laporan preset validate >/dev/null 2>&1; then
-  pass "./laporan preset validate berhasil dijalankan"
+if node bin/nyerast.js preset validate >/dev/null 2>&1; then
+  pass "nyerast preset validate passed"
 else
-  fail "./laporan preset validate gagal"
+  fail "nyerast preset validate failed"
 fi
-if ./laporan preset diff itb-ta ui-skripsi 2>&1 | grep -q "Perbandingan Preset: itb-ta  VS  ui-skripsi"; then
-  pass "./laporan preset diff menampilkan perbandingan antar preset"
+if node bin/nyerast.js preset diff itb-ta ui-skripsi 2>&1 | grep -q -- "--- itb-ta"; then
+  pass "nyerast preset diff compares presets"
 else
-  fail "./laporan preset diff gagal menampilkan perbandingan"
+  fail "nyerast preset diff failed"
 fi
 echo ""
 
@@ -435,16 +435,16 @@ else
   fail ".githooks/pre-commit tidak ditemukan"
 fi
 
-if grep -q "Cmd-Build-DOCX" laporan.ps1 && grep -q "Cmd-Init" laporan.ps1 && grep -q "Cmd-Test" laporan.ps1; then
-  pass "laporan.ps1 memiliki paritas fitur lengkap (DOCX, Init, Test, Preset Diff/Scan)"
+if grep -q "buildDocx" lib/build.js && grep -q "initProject" lib/init.js && grep -q "runPreset" lib/preset.js; then
+  pass "Node.js engine modules provide cross-platform DOCX, init, and preset parity"
 else
-  fail "laporan.ps1 belum memiliki paritas fitur lengkap dengan Bash CLI"
+  fail "Node.js engine modules missing expected exports"
 fi
 
-if grep -q "sort -V" build.sh; then
-  pass "build.sh mendukung deteksi bab dinamis tak terbatas (natural sort -V)"
+if grep -q "naturalCompare" lib/build.js; then
+  pass "lib/build.js supports natural chapter sorting"
 else
-  fail "build.sh belum mendukung deteksi bab dinamis"
+  fail "lib/build.js missing natural chapter sorting"
 fi
 
 if grep -q "heading_chapter_num_format" "$TPL_DIR/docx.lua" && grep -q "heading_chapter_num_format" "$TPL_DIR/template.typ"; then
@@ -475,28 +475,28 @@ else
   fail "Terdeteksi bug teks rapat 'BABI PENDAHULUAN'"
 fi
 
-if ./laporan stats 2>&1 | grep -q "STATISTIK DOKUMEN"; then
-  pass "./laporan stats berfungsi dan menampilkan analisis dokumen"
+if node bin/nyerast.js stats 2>&1 | grep -q "STATISTIK DOKUMEN"; then
+  pass "nyerast stats runs and reports document metrics"
 else
-  fail "./laporan stats gagal dijalankan"
+  fail "nyerast stats failed"
 fi
 
 if python3 scripts/report-doctor.py 2>&1 | grep -q "SEHAT"; then
-  pass "report-doctor.py memvalidasi integritas sitasi & gambar (Status: SEHAT)"
+  pass "report-doctor.py validates citations and figures"
 else
-  fail "report-doctor.py mendeteksi anomali pada proyek"
+  fail "report-doctor.py detected anomalies"
 fi
 
-if ./laporan bundle >/dev/null 2>&1 && [ -f "dist/Laporan-Akademik-Lengkap.zip" ]; then
-  pass "./laporan bundle berhasil membuat arsip zip rilis"
+if node bin/nyerast.js bundle >/dev/null 2>&1 && [ -f "dist/Laporan-Akademik-Lengkap.zip" ]; then
+  pass "nyerast bundle creates zip archive"
 else
-  fail "./laporan bundle gagal membuat arsip zip"
+  fail "nyerast bundle failed"
 fi
 
-if grep -q "Cmd-Stats" laporan.ps1 && grep -q "Cmd-Doctor" laporan.ps1 && grep -q "Cmd-Bundle" laporan.ps1; then
-  pass "laporan.ps1 mendukung perintah stats, doctor, dan bundle di PowerShell"
+if node bin/nyerast.js help | grep -q "stats" && node bin/nyerast.js help | grep -q "doctor" && node bin/nyerast.js help | grep -q "bundle"; then
+  pass "nyerast CLI exposes stats, doctor, and bundle commands"
 else
-  fail "laporan.ps1 belum mendukung perintah supercharged"
+  fail "nyerast CLI missing stats, doctor, or bundle"
 fi
 
 PROMPT_FILE="docs/prompt.md"
@@ -515,24 +515,16 @@ else
   fail "Python scripts unit test suite gagal"
 fi
 
-if grep -q "Cmd-Watch" laporan.ps1 && grep -q "Escape-Yaml" laporan.ps1; then
-  pass "laporan.ps1 mendukung Cmd-Watch native dan sanitasi Escape-Yaml"
+if node tests/test_engine.js >/dev/null 2>&1; then
+  pass "Node.js engine and CLI test suite passed 100% (tests/test_engine.js)"
 else
-  fail "laporan.ps1 belum mendukung Cmd-Watch atau Escape-Yaml"
+  fail "Node.js engine and CLI test suite failed"
 fi
 
-if grep -q "yaml_escape" laporan; then
-  pass "laporan (Bash) memiliki fungsi proteksi injeksi yaml_escape"
+if grep -q "shouldIgnoreWatchPath" lib/watch.js && grep -q "escapeYamlStr" lib/init.js; then
+  pass "lib/watch.js and lib/init.js provide native watch filtering and YAML escaping"
 else
-  fail "laporan (Bash) belum memiliki proteksi yaml_escape"
-fi
-
-TEST_RAW='Judul: "Laporan" \ Keandalan Tinggi'
-TEST_ESC=$(eval "$(awk '/^yaml_escape\(\)/{flag=1} flag; /^}/{if(flag){flag=0; exit}}' laporan)"; yaml_escape "$TEST_RAW")
-if [[ "$TEST_ESC" == *"\"Laporan\""* ]] || [[ "$TEST_ESC" == *"\\\"Laporan\\\""* ]]; then
-  pass "yaml_escape memproses dan meng-escape tanda kutip serta backslash secara dinamis"
-else
-  fail "yaml_escape gagal melakukan escaping pada input dinamis"
+  fail "lib/watch.js or lib/init.js missing watch filter or YAML escaping"
 fi
 
 if [ -f "docs/syntax-cheatsheet.md" ] && grep -q "Sitasi & Bibliografi" docs/syntax-cheatsheet.md; then
@@ -543,153 +535,121 @@ fi
 echo ""
 
 echo "[T24] AI Agent Skills, npx Tooling & Multi-OS Installer check"
-if [ -f "package.json" ] && [ -f "bin/laporan-generator.js" ]; then
-  pass "package.json dan bin/laporan-generator.js tersedia untuk npx"
+if [ -f "package.json" ] && [ -f "bin/nyerast.js" ]; then
+  pass "package.json and bin/nyerast.js available for npx"
 else
-  fail "package.json atau bin/laporan-generator.js tidak ditemukan"
+  fail "package.json or bin/nyerast.js missing"
 fi
 
-if [ -f ".agents/skills/laporan-generator/SKILL.md" ] && grep -q "Multi-Stage Interactive Protocol" .agents/skills/laporan-generator/SKILL.md; then
-  pass ".agents/skills/laporan-generator/SKILL.md valid dan memuat protokol AI"
+if [ -f ".agents/skills/nyerast/SKILL.md" ] && grep -q "nyerast_build" .agents/skills/nyerast/SKILL.md; then
+  pass ".agents/skills/nyerast/SKILL.md valid and documents native MCP tools"
 else
-  fail "SKILL.md tidak valid atau tidak memuat protokol AI"
+  fail ".agents/skills/nyerast/SKILL.md invalid or missing MCP tools"
 fi
 
 if [ -x "scripts/setup-deps.sh" ] && [ -f "scripts/setup-deps.ps1" ]; then
-  pass "Universal dependency installer (setup-deps.sh & setup-deps.ps1) tersedia"
+  pass "Universal dependency installers (setup-deps.sh & setup-deps.ps1) available"
 else
-  fail "Script installer dependensi tidak ditemukan"
+  fail "Dependency installer scripts missing"
 fi
 
-if node bin/laporan-generator.js --help | grep -q "sync-hosts"; then
-  pass "Node.js router CLI (npx laporan-generator) berfungsi dan menampilkan bantuan"
+if node bin/nyerast.js --help | grep -q "sync-hosts"; then
+  pass "Node.js CLI router (npx nyerast) runs and prints help"
 else
-  fail "Node.js router CLI gagal dieksekusi"
+  fail "Node.js CLI router failed"
 fi
 
-if grep -q "setup" laporan && grep -q "sync-skills" laporan.ps1; then
-  pass "laporan (Bash) dan laporan.ps1 (PowerShell) mendukung perintah setup & sync-skills"
+if node bin/nyerast.js --help | grep -q "setup" && node bin/nyerast.js --help | grep -q "uninstall"; then
+  pass "nyerast CLI exposes setup and uninstall commands"
 else
-  fail "laporan atau laporan.ps1 belum mendukung perintah setup/sync-skills"
+  fail "nyerast CLI missing setup or uninstall"
 fi
 echo ""
 
 echo "[T25] Native Model Context Protocol (MCP) Server check"
 if [ -f "bin/mcp-server.js" ] && [ -f "lib/mcp.js" ]; then
-  pass "MCP Server files (bin/mcp-server.js & lib/mcp.js) tersedia"
+  pass "MCP Server files (bin/mcp-server.js & lib/mcp.js) available"
 else
-  fail "MCP Server files tidak lengkap"
+  fail "MCP Server files incomplete"
 fi
 
-if node bin/laporan-generator.js --help | grep -q "mcp"; then
-  pass "CLI router npx laporan-generator mendukung perintah mcp"
+if node bin/nyerast.js --help | grep -q "mcp"; then
+  pass "nyerast CLI router supports mcp command"
 else
-  fail "CLI router belum mendukung perintah mcp"
-fi
-
-if grep -q "mcp" laporan && grep -q "mcp" laporan.ps1; then
-  pass "laporan (Bash) dan laporan.ps1 (PowerShell) mendukung perintah mcp"
-else
-  fail "laporan atau laporan.ps1 belum mendukung perintah mcp"
+  fail "nyerast CLI router missing mcp command"
 fi
 
 if node tests/test_mcp.js >/dev/null 2>&1; then
-  pass "MCP Server integration test suite lulus 100% (tests/test_mcp.js)"
+  pass "MCP Server integration test suite passed 100% (tests/test_mcp.js)"
 else
-  fail "MCP Server integration test gagal"
+  fail "MCP Server integration test failed"
 fi
 echo ""
 
 echo "[T26] Document Ingestion Pipeline check (scripts/ingest.py)"
 if [ -x "scripts/ingest.py" ]; then
-  pass "scripts/ingest.py dapat dieksekusi"
+  pass "scripts/ingest.py is executable"
 else
-  fail "scripts/ingest.py tidak dapat dieksekusi"
+  fail "scripts/ingest.py is not executable"
 fi
 
 DOCX_FILE="$TPL_DIR/Laporan.docx"
 [ -f Laporan.docx ] && DOCX_FILE="Laporan.docx"
 if python3 scripts/ingest.py "$DOCX_FILE" | grep -q "KATA PENGANTAR"; then
-  pass "scripts/ingest.py berhasil mengekstrak konten Laporan.docx menjadi Markdown"
+  pass "scripts/ingest.py extracts Laporan.docx content into Markdown"
 else
-  fail "scripts/ingest.py gagal mengekstrak konten DOCX"
+  fail "scripts/ingest.py failed to extract DOCX content"
 fi
 
-if node bin/laporan-generator.js --help | grep -q "import"; then
-  pass "CLI router npx laporan-generator mendukung perintah import"
+if node bin/nyerast.js --help | grep -q "import"; then
+  pass "nyerast CLI router supports import command"
 else
-  fail "CLI router belum mendukung perintah import"
+  fail "nyerast CLI router missing import command"
 fi
 
-IMPORT_OUT="/tmp/laporan-test-import-$$.md"
+IMPORT_OUT="/tmp/nyerast-test-import-$$.md"
 rm -f "$IMPORT_OUT"
-if ./laporan import "$DOCX_FILE" -o "$IMPORT_OUT" >/dev/null 2>&1 && [ -s "$IMPORT_OUT" ]; then
-  pass "laporan (Bash) berhasil menjalankan perintah import"
+if node bin/nyerast.js import "$DOCX_FILE" -o "$IMPORT_OUT" >/dev/null 2>&1 && [ -s "$IMPORT_OUT" ]; then
+  pass "nyerast import converts DOCX to Markdown file"
 else
-  fail "laporan (Bash) gagal menjalankan perintah import"
+  fail "nyerast import failed"
 fi
 rm -f "$IMPORT_OUT"
-
-if grep -q "import" laporan.ps1; then
-  pass "laporan.ps1 (PowerShell) mendukung perintah import"
-else
-  fail "laporan.ps1 belum mendukung perintah import"
-fi
 echo ""
 
 echo "[T27] Writing Pattern Audit check (scripts/audit-forensics.py)"
 if [ -x "scripts/audit-forensics.py" ]; then
-  pass "scripts/audit-forensics.py dapat dieksekusi"
+  pass "scripts/audit-forensics.py is executable"
 else
-  fail "scripts/audit-forensics.py tidak dapat dieksekusi"
+  fail "scripts/audit-forensics.py is not executable"
 fi
 if python3 scripts/audit-forensics.py "$TPL_DIR/chapters" --json | grep -q '"summary"'; then
-  pass "scripts/audit-forensics.py berhasil menganalisis bab dalam format JSON"
+  pass "scripts/audit-forensics.py analyzes chapters in JSON format"
 else
-  fail "scripts/audit-forensics.py gagal menganalisis bab dalam format JSON"
+  fail "scripts/audit-forensics.py failed JSON analysis"
 fi
-if node bin/laporan-generator.js --help | grep -q "audit"; then
-  pass "CLI router npx laporan-generator mendukung perintah audit"
+if node bin/nyerast.js --help | grep -q "audit"; then
+  pass "nyerast CLI router supports audit command"
 else
-  fail "CLI router belum mendukung perintah audit"
-fi
-if ./laporan help | grep -q "audit"; then
-  pass "laporan (Bash) mendukung perintah audit"
-else
-  fail "laporan (Bash) belum mendukung perintah audit"
-fi
-if grep -q "audit" laporan.ps1; then
-  pass "laporan.ps1 (PowerShell) mendukung perintah audit"
-else
-  fail "laporan.ps1 belum mendukung perintah audit"
+  fail "nyerast CLI router missing audit command"
 fi
 echo ""
 
 echo "[T28] Citation DOI Verifier check (scripts/verify-citations.py)"
 if [ -x "scripts/verify-citations.py" ]; then
-  pass "scripts/verify-citations.py dapat dieksekusi"
+  pass "scripts/verify-citations.py is executable"
 else
-  fail "scripts/verify-citations.py tidak dapat dieksekusi"
+  fail "scripts/verify-citations.py is not executable"
 fi
 if python3 scripts/verify-citations.py --bib "$TPL_DIR/references.bib" --offline --json | grep -q '"total_entries"'; then
-  pass "scripts/verify-citations.py berhasil memverifikasi sitasi secara offline (JSON)"
+  pass "scripts/verify-citations.py verifies citations offline (JSON)"
 else
-  fail "scripts/verify-citations.py gagal memverifikasi sitasi"
+  fail "scripts/verify-citations.py offline check failed"
 fi
-if node bin/laporan-generator.js --help | grep -q "citations"; then
-  pass "CLI router npx laporan-generator mendukung perintah citations"
+if node bin/nyerast.js --help | grep -q "citations"; then
+  pass "nyerast CLI router supports citations command"
 else
-  fail "CLI router belum mendukung perintah citations"
-fi
-if ./laporan help | grep -q "citations"; then
-  pass "laporan (Bash) mendukung perintah citations"
-else
-  fail "laporan (Bash) belum mendukung perintah citations"
-fi
-if grep -q "citations" laporan.ps1; then
-  pass "laporan.ps1 (PowerShell) mendukung perintah citations"
-else
-  fail "laporan.ps1 belum mendukung perintah citations"
+  fail "nyerast CLI router missing citations command"
 fi
 echo ""
 
@@ -722,10 +682,10 @@ if [ -f "docs/metadata.schema.json" ] && python3 -c "import json; json.load(open
 else
   fail "docs/metadata.schema.json tidak valid"
 fi
-if [ -f "completions/laporan.bash" ] && [ -f "completions/laporan.zsh" ] && [ -f "completions/laporan.fish" ]; then
-  pass "Berkas tab autocompletions (bash, zsh, fish) lengkap"
+if [ -f "completions/nyerast.bash" ] && [ -f "completions/nyerast.zsh" ] && [ -f "completions/nyerast.fish" ]; then
+  pass "Shell completions (nyerast.bash, nyerast.zsh, nyerast.fish) complete"
 else
-  fail "Berkas shell completions tidak lengkap"
+  fail "Shell completions incomplete"
 fi
 if [ -x "examples/build_examples.sh" ]; then
   pass "examples/build_examples.sh dapat dieksekusi"

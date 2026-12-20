@@ -1,4 +1,4 @@
-_laporan_completions() {
+_nyerast_completions() {
     local cur prev words cword
     _init_completion || return
 
@@ -42,5 +42,4 @@ _laporan_completions() {
     esac
 }
 
-complete -F _laporan_completions laporan
-complete -F _laporan_completions ./laporan
+complete -F _nyerast_completions nyerast

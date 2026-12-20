@@ -71,7 +71,8 @@ async function runMcpTest() {
   const initRes = await waitForResponse(1);
   assert.strictEqual(initRes.jsonrpc, "2.0");
   assert.ok(initRes.result.serverInfo);
-  assert.strictEqual(initRes.result.serverInfo.name, "laporan-generator");
+  assert.strictEqual(initRes.result.serverInfo.name, "nyerast");
+  assert.strictEqual(initRes.result.serverInfo.version, "0.1.0");
   console.log("  ✔ [OK] initialize response valid");
 
   send({
@@ -84,7 +85,7 @@ async function runMcpTest() {
   assert.ok(Array.isArray(listRes.result.tools));
   const toolNames = listRes.result.tools.map((t) => t.name);
   assert.deepStrictEqual(toolNames, TOOLS.map((tool) => tool.name));
-  const initTool = listRes.result.tools.find((tool) => tool.name === "laporan_init");
+  const initTool = listRes.result.tools.find((tool) => tool.name === "nyerast_init");
   const expectedPresets = fs.readdirSync(path.join(__dirname, "../presets"))
     .filter((file) => file.endsWith(".yml"))
     .map((file) => file.slice(0, -4))
@@ -99,7 +100,7 @@ async function runMcpTest() {
     id: 3,
     method: "tools/call",
     params: {
-      name: "laporan_presets",
+      name: "nyerast_presets",
       arguments: { action: "list" }
     }
   });
@@ -108,27 +109,27 @@ async function runMcpTest() {
   const parsedPresets = JSON.parse(presetsRes.result.content[0].text);
   assert.ok(Array.isArray(parsedPresets.presets));
   assert.ok(parsedPresets.presets.length >= 6);
-  console.log("  ✔ [OK] laporan_presets returned " + parsedPresets.presets.length + " presets");
+  console.log("  ✔ [OK] nyerast_presets returned " + parsedPresets.presets.length + " presets");
 
   send({
     jsonrpc: "2.0",
     id: 4,
     method: "tools/call",
     params: {
-      name: "laporan_presets",
+      name: "nyerast_presets",
       arguments: { action: "get", preset_name: "itb-ta" }
     }
   });
   const getPresetRes = await waitForResponse(4);
   assert.ok(getPresetRes.result.content[0].text.includes("itb"));
-  console.log("  ✔ [OK] laporan_presets get itb-ta valid");
+  console.log("  ✔ [OK] nyerast_presets get itb-ta valid");
 
   send({
     jsonrpc: "2.0",
     id: 12,
     method: "tools/call",
     params: {
-      name: "laporan_presets",
+      name: "nyerast_presets",
       arguments: { action: "get", preset_name: "../../README" }
     }
   });
@@ -142,21 +143,21 @@ async function runMcpTest() {
     id: 5,
     method: "tools/call",
     params: {
-      name: "laporan_stats",
+      name: "nyerast_stats",
       arguments: { target_dir: path.join(__dirname, "..") }
     }
   });
   const statsRes = await waitForResponse(5);
   const statsData = JSON.parse(statsRes.result.content[0].text);
   assert.ok(statsData.total_words > 0);
-  console.log("  ✔ [OK] laporan_stats returned total_words: " + statsData.total_words);
+  console.log("  ✔ [OK] nyerast_stats returned total_words: " + statsData.total_words);
 
   send({
     jsonrpc: "2.0",
     id: 6,
     method: "tools/call",
     params: {
-      name: "laporan_doctor",
+      name: "nyerast_doctor",
       arguments: { target_dir: path.join(__dirname, "..") }
     }
   });
@@ -166,14 +167,14 @@ async function runMcpTest() {
   const doctorData = JSON.parse(doctorRes.result.content[0].text);
   assert.ok(doctorData.status);
   assert.ok(doctorData.dependencies);
-  console.log("  ✔ [OK] laporan_doctor returned status: " + doctorData.status);
+  console.log("  ✔ [OK] nyerast_doctor returned status: " + doctorData.status);
 
   send({
     jsonrpc: "2.0",
     id: 7,
     method: "tools/call",
     params: {
-      name: "laporan_citations",
+      name: "nyerast_citations",
       arguments: { action: "validate", target_dir: path.join(__dirname, "..") }
     }
   });
@@ -181,7 +182,7 @@ async function runMcpTest() {
   const citeData = JSON.parse(citeRes.result.content[0].text);
   assert.strictEqual(citeData.valid, true);
   assert.ok(citeData.totalEntries > 0);
-  console.log("  ✔ [OK] laporan_citations validate returned " + citeData.totalEntries + " bib entries");
+  console.log("  ✔ [OK] nyerast_citations validate returned " + citeData.totalEntries + " bib entries");
 
   send({
     jsonrpc: "2.0",
@@ -198,19 +199,19 @@ async function runMcpTest() {
     jsonrpc: "2.0",
     id: 9,
     method: "resources/read",
-    params: { uri: "laporan://presets/all" }
+    params: { uri: "nyerast://presets/all" }
   });
   const resRead = await waitForResponse(9);
   assert.ok(resRead.result.contents);
   const presetsJson = JSON.parse(resRead.result.contents[0].text);
   assert.ok(presetsJson.presets.length >= 10);
-  console.log("  ✔ [OK] resources/read laporan://presets/all returned " + presetsJson.presets.length + " presets");
+  console.log("  ✔ [OK] resources/read nyerast://presets/all returned " + presetsJson.presets.length + " presets");
 
   send({
     jsonrpc: "2.0",
     id: 19,
     method: "resources/read",
-    params: { uri: "laporan://docs/preset-sources" }
+    params: { uri: "nyerast://docs/preset-sources" }
   });
   const presetSourcesRes = await waitForResponse(19);
   assert.match(presetSourcesRes.result.contents[0].text, /Status pemetaan nilai preset/);
@@ -221,7 +222,7 @@ async function runMcpTest() {
     jsonrpc: "2.0",
     id: 13,
     method: "resources/read",
-    params: { uri: "laporan://presets/../../README" }
+    params: { uri: "nyerast://presets/../../README" }
   });
   const unsafeResourceRes = await waitForResponse(13);
   assert.strictEqual(unsafeResourceRes.error.code, -32602);
@@ -262,7 +263,7 @@ async function runMcpTest() {
     id: 14,
     method: "tools/call",
     params: {
-      name: "laporan_init",
+      name: "nyerast_init",
       arguments: { target_dir: testProject, preset: "standard" }
     }
   });
@@ -274,7 +275,7 @@ async function runMcpTest() {
     id: 15,
     method: "tools/call",
     params: {
-      name: "laporan_build",
+      name: "nyerast_build",
       arguments: { target_dir: testProject, format: "all" }
     }
   });
@@ -289,7 +290,7 @@ async function runMcpTest() {
     id: 16,
     method: "tools/call",
     params: {
-      name: "laporan_import",
+      name: "nyerast_import",
       arguments: {
         source_file: path.join(testProject, "Laporan.docx"),
         target_dir: testProject,
@@ -310,7 +311,7 @@ async function runMcpTest() {
       id: 18,
       method: "tools/call",
       params: {
-        name: "laporan_import",
+        name: "nyerast_import",
         arguments: {
           source_file: path.join(testProject, "Laporan.docx"),
           target_dir: testProject,
@@ -335,7 +336,7 @@ async function runMcpTest() {
     id: 17,
     method: "tools/call",
     params: {
-      name: "laporan_audit",
+      name: "nyerast_audit",
       arguments: { target_dir: testProject }
     }
   });
@@ -347,7 +348,7 @@ async function runMcpTest() {
     id: 18,
     method: "tools/call",
     params: {
-      name: "laporan_verify_citations",
+      name: "nyerast_verify_citations",
       arguments: { target_dir: testProject, bib_file: "references.bib", offline: true }
     }
   });
@@ -361,7 +362,7 @@ async function runMcpTest() {
     id: 19,
     method: "tools/call",
     params: {
-      name: "laporan_verify_citations",
+      name: "nyerast_verify_citations",
       arguments: { target_dir: testProject, bib_file: outsideBib, offline: true }
     }
   });
@@ -374,7 +375,7 @@ async function runMcpTest() {
     id: 20,
     method: "tools/call",
     params: {
-      name: "laporan_verify_citations",
+      name: "nyerast_verify_citations",
       arguments: { target_dir: testProject, bib_file: "../outside.bib", offline: true }
     }
   });
@@ -389,7 +390,7 @@ async function runMcpTest() {
     jsonrpc: "2.0",
     id: 21,
     method: "tools/call",
-    params: { name: "laporan_citations", arguments: { action: "add_citation", target_dir: testProject, bibtex: smithBib } }
+    params: { name: "nyerast_citations", arguments: { action: "add_citation", target_dir: testProject, bibtex: smithBib } }
   });
   assert.strictEqual(JSON.parse((await waitForResponse(21)).result.content[0].text).status, "SUCCESS");
 
@@ -397,7 +398,7 @@ async function runMcpTest() {
     jsonrpc: "2.0",
     id: 22,
     method: "tools/call",
-    params: { name: "laporan_citations", arguments: { action: "add_citation", target_dir: testProject, bibtex: smithABib } }
+    params: { name: "nyerast_citations", arguments: { action: "add_citation", target_dir: testProject, bibtex: smithABib } }
   });
   assert.strictEqual(JSON.parse((await waitForResponse(22)).result.content[0].text).status, "SUCCESS");
 
@@ -406,7 +407,7 @@ async function runMcpTest() {
     jsonrpc: "2.0",
     id: 23,
     method: "tools/call",
-    params: { name: "laporan_citations", arguments: { action: "add_citation", target_dir: testProject, bibtex: smithUpperBib } }
+    params: { name: "nyerast_citations", arguments: { action: "add_citation", target_dir: testProject, bibtex: smithUpperBib } }
   });
   const dupRes = await waitForResponse(23);
   assert.strictEqual(dupRes.result.isError, undefined);
@@ -418,7 +419,7 @@ async function runMcpTest() {
     jsonrpc: "2.0",
     id: 24,
     method: "tools/call",
-    params: { name: "laporan_doctor", arguments: { target_dir: testProject } }
+    params: { name: "nyerast_doctor", arguments: { target_dir: testProject } }
   });
   const errDocRes = await waitForResponse(24);
   assert.strictEqual(errDocRes.result.isError, undefined, JSON.stringify(errDocRes.result));
@@ -440,7 +441,7 @@ async function runMcpTest() {
     jsonrpc: "2.0",
     id: 25,
     method: "tools/call",
-    params: { name: "laporan_audit", arguments: { target_dir: clicheMd, strict: true } }
+    params: { name: "nyerast_audit", arguments: { target_dir: clicheMd, strict: true } }
   });
   const strictAuditRes = await waitForResponse(25);
   assert.strictEqual(strictAuditRes.result.isError, undefined, JSON.stringify(strictAuditRes.result));
@@ -462,7 +463,7 @@ async function runMcpTest() {
     jsonrpc: "2.0",
     id: 26,
     method: "tools/call",
-    params: { name: "laporan_verify_citations", arguments: { target_dir: testProject, bib_file: "bad.bib", offline: true } }
+    params: { name: "nyerast_verify_citations", arguments: { target_dir: testProject, bib_file: "bad.bib", offline: true } }
   });
   const degradedVerifyRes = await waitForResponse(26);
   assert.strictEqual(degradedVerifyRes.result.isError, undefined, JSON.stringify(degradedVerifyRes.result));
@@ -503,25 +504,25 @@ function runHostSyncUninstallTests() {
       "{\n  // user comment\n  \"mcpServers\": {\n    \"other\": { \"command\": \"other-mcp\", },\n  },\n}\n",
       "utf8"
     );
-    const npxFakeRoot = path.join(fakeHome, ".npm", "_npx", "abc123", "node_modules", "laporan-generator");
-    fs.mkdirSync(path.join(npxFakeRoot, ".agents/skills/laporan-generator"), { recursive: true });
-    fs.writeFileSync(path.join(npxFakeRoot, ".agents/skills/laporan-generator/SKILL.md"), "# Skill\n", "utf8");
+    const npxFakeRoot = path.join(fakeHome, ".npm", "_npx", "abc123", "node_modules", "nyerast");
+    fs.mkdirSync(path.join(npxFakeRoot, ".agents/skills/nyerast"), { recursive: true });
+    fs.writeFileSync(path.join(npxFakeRoot, ".agents/skills/nyerast/SKILL.md"), "# Skill\n", "utf8");
 
     syncHosts.run([], { homeDir: fakeHome, cwd: fakeCwd, packageRoot: npxFakeRoot, skipInternalSync: true });
     const syncedOpenCode = uninstall.parseJsonc(fs.readFileSync(opencodePath, "utf8"));
-    assert.deepStrictEqual(syncedOpenCode.mcpServers.laporan, {
+    assert.deepStrictEqual(syncedOpenCode.mcpServers.nyerast, {
       command: "npx",
-      args: ["-y", "laporan-generator", "mcp"]
+      args: ["-y", "nyerast", "mcp"]
     });
     assert.deepStrictEqual(syncedOpenCode.mcpServers.other, { command: "other-mcp" });
     assert.strictEqual(fs.existsSync(path.join(fakeHome, ".claude.json")), false);
 
     syncHosts.run(["--hosts", "kiro"], { homeDir: fakeHome, cwd: fakeCwd, packageRoot: npxFakeRoot, skipInternalSync: true });
-    assert.strictEqual(fs.existsSync(path.join(fakeHome, ".kiro/agents/laporan-generator.json")), true);
+    assert.strictEqual(fs.existsSync(path.join(fakeHome, ".kiro/agents/nyerast.json")), true);
 
     uninstall.run([], { homeDir: fakeHome });
     const cleanedOpenCode = uninstall.parseJsonc(fs.readFileSync(opencodePath, "utf8"));
-    assert.strictEqual(cleanedOpenCode.mcpServers.laporan, undefined);
+    assert.strictEqual(cleanedOpenCode.mcpServers.nyerast, undefined);
     assert.deepStrictEqual(cleanedOpenCode.mcpServers.other, { command: "other-mcp" });
 
     const parsedLiteralJsonc = uninstall.parseJsonc('{\n  // c\n  "a": "{x,}",\n  "b": "[1, ]",\n}');
@@ -555,7 +556,7 @@ function runHostSyncUninstallTests() {
       "--rm",
       "-v",
       "/tmp/doc:/workspace",
-      "muadzhdz/laporan-generator",
+      "muadzhdz/nyerast",
       "sh",
       "-c",
       "typst --version && pandoc --version && python3 --version && node --version"

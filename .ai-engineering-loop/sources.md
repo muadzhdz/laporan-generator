@@ -10,7 +10,7 @@ Rules: read-only. Dig in these sources before asking the human. Per-Run budget: 
 | github | yes | GitHub issues and PRs | gh logged in, GitHub remote | `gh issue list --search "<term>" -L 5; gh pr list --search "<term>" --state all -L 5` |
 | gitlab | yes | GitLab issues and MRs | glab logged in | `glab issue list --search "<term>"; glab mr list --search "<term>"` |
 | mattermost | no | Mattermost (read-only MCP) | no Mattermost MCP found in host configs | `Mattermost-Agent MCP read/search tools only, within the channels listed under Scope; never post` |
-| ael | yes | AEL history | 5 past Run(s), lessons.md | `ai-engineering-loop learn; ai-engineering-loop debt list` |
+| ael | yes | AEL history | 7 past Run(s), lessons.md | `ai-engineering-loop learn; ai-engineering-loop debt list` |
 
 ## Scope (edit me)
 

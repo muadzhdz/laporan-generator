@@ -1,12 +1,11 @@
 {
-  "name": "laporan-generator",
-  "version": "4.0.3",
-  "description": "Universal Academic Report & Thesis Generator with Multi-Host AI Agent Skills & Native MCP Server",
-  "main": "bin/laporan-generator.js",
+  "name": "nyerast",
+  "version": "0.1.0",
+  "description": "Academic Document & Thesis Generator — Markdown to Typst PDF + OpenXML DOCX with Native MCP Server & Multi-Host AI Agent Skills",
+  "main": "bin/nyerast.js",
   "bin": {
-    "laporan-generator": "bin/laporan-generator.js",
-    "laporan": "bin/laporan-generator.js",
-    "laporan-mcp": "bin/mcp-server.js"
+    "nyerast": "bin/nyerast.js",
+    "nyerast-mcp": "bin/mcp-server.js"
   },
   "files": [
     "bin/",
@@ -15,11 +14,6 @@
     "presets/",
     "scripts/",
     "templates/",
-    "Makefile",
-    "build.sh",
-    "build-docx.sh",
-    "laporan",
-    "laporan.ps1",
     "completions/",
     "docs/",
     "README.md",
@@ -29,27 +23,28 @@
   ],
   "scripts": {
     "test": "./test.sh",
+    "test:engine": "node tests/test_engine.js",
     "test:mcp": "node tests/test_mcp.js",
     "mcp": "node bin/mcp-server.js",
-    "doctor": "node bin/laporan-generator.js doctor",
-    "stats": "node bin/laporan-generator.js stats",
-    "audit": "node bin/laporan-generator.js audit",
-    "citations:verify": "node bin/laporan-generator.js citations verify",
-    "sync-hosts": "node bin/laporan-generator.js sync-hosts",
-    "setup": "node bin/laporan-generator.js setup",
+    "doctor": "node bin/nyerast.js doctor",
+    "stats": "node bin/nyerast.js stats",
+    "audit": "node bin/nyerast.js audit",
+    "citations:verify": "node bin/nyerast.js citations verify",
+    "sync-hosts": "node bin/nyerast.js sync-hosts",
+    "setup": "node bin/nyerast.js setup",
     "prepack": "node -e \"require('./lib/sync-hosts').syncInternalResources(process.cwd())\""
   },
   "keywords": [
     "typst",
     "pandoc",
-    "academic-reports",
+    "docx",
+    "academic-publishing",
     "thesis-generator",
-    "skripsi",
+    "markdown-to-pdf",
     "ai-agents",
     "mcp",
     "model-context-protocol",
     "antigravity",
-    "antigravity-cli",
     "claude-code",
     "skills"
   ],
@@ -60,10 +55,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/muadzhdz/laporan-generator.git"
+    "url": "git+https://github.com/muadzhdz/nyerast.git"
   },
   "bugs": {
-    "url": "https://github.com/muadzhdz/laporan-generator/issues"
+    "url": "https://github.com/muadzhdz/nyerast/issues"
   },
-  "homepage": "https://github.com/muadzhdz/laporan-generator#readme"
+  "homepage": "https://github.com/muadzhdz/nyerast#readme"
 }

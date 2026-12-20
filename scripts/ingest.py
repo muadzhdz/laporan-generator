@@ -23,7 +23,7 @@ def resolve_version():
             try:
                 with open(pkg_path, "r", encoding="utf-8") as f:
                     data = json.load(f)
-                if data.get("name") == "laporan-generator" and data.get("version"):
+                if data.get("name") == "nyerast" and data.get("version"):
                     return data["version"]
             except Exception:
                 pass
@@ -31,7 +31,7 @@ def resolve_version():
         if parent == current:
             break
         current = parent
-    return "4.0.3"
+    return "0.1.0"
 
 def extract_docx_fallback(file_path):
     """

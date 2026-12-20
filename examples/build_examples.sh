@@ -4,7 +4,7 @@ set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(dirname "$DIR")"
 
-echo "=== Verifikasi Kompilasi Seluruh Contoh Dokumen ==="
+echo "=== Verifying Compilation of All Sample Documents ==="
 echo ""
 
 EXAMPLES=(
@@ -15,20 +15,20 @@ EXAMPLES=(
 
 for ex in "${EXAMPLES[@]}"; do
   EX_DIR="$DIR/$ex"
-  echo "--> Membangun: $ex..."
-  "$ROOT_DIR/build.sh" "$EX_DIR"
+  echo "--> Building: $ex..."
+  node "$ROOT_DIR/bin/nyerast.js" pdf "$EX_DIR"
   PDF_FILE="$EX_DIR/Laporan.pdf"
   if [ ! -f "$PDF_FILE" ]; then
-    echo "ERROR: $PDF_FILE gagal dibuat."
+    echo "ERROR: $PDF_FILE was not generated."
     exit 1
   fi
   SIZE=$(stat -c%s "$PDF_FILE" 2>/dev/null || stat -f%z "$PDF_FILE" 2>/dev/null)
   if [ "$SIZE" -lt 10000 ]; then
-    echo "ERROR: Ukuran $PDF_FILE terlalu kecil ($SIZE bytes)."
+    echo "ERROR: $PDF_FILE is too small ($SIZE bytes)."
     exit 1
   fi
-  echo "    [OK] PDF berhasil dibuat ($SIZE bytes)"
+  echo "    [OK] PDF generated ($SIZE bytes)"
 done
 
 echo ""
-echo "=== Seluruh Contoh Berhasil Dikompilasi dan Valid! ==="
+echo "=== All sample projects compiled and verified! ==="
