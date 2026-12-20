@@ -258,10 +258,15 @@ def main():
         print(json.dumps(payload, indent=2))
         sys.exit(1 if failed_count > 0 else 0)
 
+    try:
+        display_bib = os.path.relpath(bib_path)
+    except ValueError:
+        display_bib = bib_path
+
     print("=" * 70)
     print("           LAPORAN GENERATOR - CITATION DOI VERIFIER")
     print("=" * 70)
-    print(f"Berkas BibTeX: {os.path.relpath(bib_path)}")
+    print(f"Berkas BibTeX: {display_bib}")
     print(f"Total Entri  : {len(entries)} (DOI: {verified_count + failed_count + unverified_count}, Non-DOI: {non_doi_count})")
     print("-" * 70)
     for r in results:

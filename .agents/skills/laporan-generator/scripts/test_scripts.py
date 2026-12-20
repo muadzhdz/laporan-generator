@@ -467,7 +467,7 @@ class TestVerifyCitations(unittest.TestCase):
                 capture_output=True,
                 text=True,
             )
-            self.assertEqual(proc_cli.returncode, 0)
+            self.assertEqual(proc_cli.returncode, 0, f"verify-citations CLI failed: {proc_cli.stderr}")
             self.assertNotIn("INVALID / HALLUCINATED", proc_cli.stdout)
             self.assertNotIn("100% SITASI DOI TERVERIFIKASI REAL", proc_cli.stdout)
             self.assertIn("UNVERIFIED", proc_cli.stdout)
