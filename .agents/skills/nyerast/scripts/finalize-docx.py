@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Finalisasi document.xml hasil pandoc agar penomoran halaman DOCX
-mengikuti PDF:
+"""Finalize Pandoc-generated document.xml so DOCX page numbering matches PDF:
 
-  - Cover                  : tanpa nomor halaman (footerReference dihapus)
-  - KATA PENGANTAR + ISI   : i, ii  (lowerRoman, start 1)
-  - BAB I                  : 1, 2, 3 ...  (decimal, start 1)
-  - BAB II dst + PUSTAKA   : lanjut (tanpa restart)
+  - Cover              : no page number (footerReference removed)
+  - Front matter + TOC : i, ii (lowerRoman, start 1)
+  - Chapter 1          : 1, 2, 3 ... (decimal, start 1)
+  - Chapter 2+ & Refs  : continuous numbering (no restart)
 
-Pandoc otomatis menyisipkan paragraf `w:sectPr` (berisi footerReference
-dari reference.docx) sebelum setiap Heading1. Script ini mengklasifikasikan
-setiap sectPr berdasarkan heading berikutnya dan menyesuaikan isinya.
+Pandoc inserts paragraph-level w:sectPr elements (inheriting footerReference
+from reference.docx) before each Heading1. This script classifies each sectPr
+based on the following heading and updates its numbering and margin settings.
 
 Usage:
   python3 scripts/finalize-docx.py input.docx output.docx
@@ -124,7 +123,6 @@ def process(doc):
     headings = [next_heading_text(doc, m.end()) for m in matches]
     kinds = [classify(h) for h in headings]
 
-    # Fallback untuk bab custom/unnumbered (misal judul bahasa Inggris tanpa prefix BAB/1.)
     if "roman" not in kinds and "cover" in kinds:
         last_cover_idx = max(i for i, k in enumerate(kinds) if k == "cover")
         body_indices = [
@@ -296,7 +294,6 @@ def main():
     doc = items["word/document.xml"].decode("utf-8")
     tab_pos = get_tab_pos(doc)
     doc = fix_daftar_isi_title(doc)
-    # Sesuaikan tab leader pada cached TOC entries agar tepat di margin kanan
     doc = re.sub(
         r'(<w:pStyle w:val="TOC[123]"/>.*?<w:tab w:val="right" w:leader="dot" w:pos=)"\d+"',
         rf'\g<1>"{tab_pos}"',
@@ -313,7 +310,7 @@ def main():
         for n in items:
             zout.writestr(n, items[n])
 
-    print(f"[OK] finalize-docx: {changed} sectPr disesuaikan (tab={tab_pos}) -> {dst}")
+    print(f"[OK] finalize-docx: {changed} sectPr synchronized (tab={tab_pos}) -> {dst}")
 
 
 if __name__ == "__main__":

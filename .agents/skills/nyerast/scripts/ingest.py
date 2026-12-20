@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scripts/ingest.py - Universal Document Ingestion for Laporan Generator
+scripts/ingest.py - Universal Document Ingestion for Nyerast
 Converts incoming .docx, .pdf, .pptx, and .xlsx into clean Markdown chapters.
 
 Uses Microsoft MarkItDown when available, with a zero-dependency standard-library
@@ -111,7 +111,7 @@ def convert_document(file_path):
 
 def main():
     parser = argparse.ArgumentParser(
-        description=f"Convert DOCX, PDF, PPTX, or XLSX to Markdown for Laporan Generator (v{resolve_version()})"
+        description=f"Convert DOCX, PDF, PPTX, or XLSX to Markdown for Nyerast (v{resolve_version()})"
     )
     parser.add_argument("input_file", help="Path to input document (.docx, .pdf, .pptx, .xlsx, .txt)")
     parser.add_argument("-o", "--output", help="Output Markdown file path (prints to stdout if omitted)")

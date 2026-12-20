@@ -269,6 +269,13 @@ async function runMcpTest() {
   });
   const initProjectRes = await waitForResponse(14);
   assert.strictEqual(JSON.parse(initProjectRes.result.content[0].text).success, true);
+  for (const forbidden of ["scripts", "presets", "template.typ", "docx.lua", "reference.docx", "apa.csl", "ieee.csl"]) {
+    assert.strictEqual(
+      fs.existsSync(path.join(testProject, forbidden)),
+      false,
+      "Default thin nyerast_init must not copy " + forbidden
+    );
+  }
 
   send({
     jsonrpc: "2.0",
@@ -284,6 +291,50 @@ async function runMcpTest() {
   assert.strictEqual(buildData.status, "SUCCESS");
   assert.strictEqual(buildData.pdfGenerated, true);
   assert.strictEqual(buildData.docxGenerated, true);
+
+  const metaBeforeEject = fs.readFileSync(path.join(testProject, "metadata.yml"), "utf8");
+  send({
+    jsonrpc: "2.0",
+    id: 140,
+    method: "tools/call",
+    params: {
+      name: "nyerast_init",
+      arguments: { target_dir: testProject, eject_template: true }
+    }
+  });
+  const ejectExistingRes = await waitForResponse(140);
+  const ejectExistingData = JSON.parse(ejectExistingRes.result.content[0].text);
+  assert.strictEqual(ejectExistingData.success, true);
+  assert.strictEqual(ejectExistingData.ejectedOnly, true);
+  assert.strictEqual(fs.readFileSync(path.join(testProject, "metadata.yml"), "utf8"), metaBeforeEject);
+  for (const tplFile of ["template.typ", "docx.lua", "reference.docx", "apa.csl", "ieee.csl"]) {
+    assert.strictEqual(
+      fs.existsSync(path.join(testProject, tplFile)),
+      true,
+      "nyerast_init eject_template:true must eject " + tplFile
+    );
+  }
+
+  const ejectFreshProject = path.join(tempRoot, "eject-fresh-project");
+  send({
+    jsonrpc: "2.0",
+    id: 141,
+    method: "tools/call",
+    params: {
+      name: "nyerast_init",
+      arguments: { target_dir: ejectFreshProject, preset: "standard", eject_template: true }
+    }
+  });
+  const ejectFreshRes = await waitForResponse(141);
+  assert.strictEqual(JSON.parse(ejectFreshRes.result.content[0].text).success, true);
+  for (const expected of ["metadata.yml", "cover.md", "template.typ", "docx.lua", "reference.docx", "apa.csl", "ieee.csl"]) {
+    assert.strictEqual(
+      fs.existsSync(path.join(ejectFreshProject, expected)),
+      true,
+      "Fresh nyerast_init with eject_template:true must include " + expected
+    );
+  }
+  console.log("  ✔ [OK] nyerast_init thin workspace and eject_template:true verified over MCP");
 
   send({
     jsonrpc: "2.0",

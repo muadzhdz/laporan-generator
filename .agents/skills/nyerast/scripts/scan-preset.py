@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""scan-preset.py: Ekstraktor otomatis aturan format & preset kampus dari berkas PDF.
+"""scan-preset.py: Automatic extractor for university formatting rules and presets from PDF guidelines.
 
-Mengekstrak aturan tata letak (margin, font, spasi baris, penomoran heading,
-dan nama institusi) dari dokumen PDF Buku Pedoman Penulisan Skripsi / Tugas Akhir.
+Extracts layout rules (margins, font, line spacing, heading numbering,
+and institution name) from thesis or academic formatting guideline PDFs.
 
 Usage:
   python3 scripts/scan-preset.py <input.pdf> [options]
 
 Options:
-  --preset-id <id>      ID unik preset (default: slug nama kampus/file)
-  --name <name>         Nama lengkap preset/institusi
-  --output-dir <dir>    Direktori output (default: presets/)
-  --non-interactive     Jalankan tanpa konfirmasi interaktif
-  --apply               Otomatis terapkan ke metadata.yml setelah scan
+  --preset-id <id>      Unique preset ID (default: slug derived from institution/file name)
+  --name <name>         Full preset or institution name
+  --output-dir <dir>    Output directory (default: presets/)
+  --non-interactive     Run without interactive confirmation prompt
+  --apply               Automatically apply to metadata.yml after scanning
 """
 
 import argparse
@@ -24,12 +24,11 @@ import sys
 
 
 def extract_text_from_pdf(pdf_path):
-    """Ekstraksi teks dari PDF menggunakan pdftotext (poppler-utils) atau fallback."""
+    """Extract text from a PDF using pdftotext (poppler-utils) or a raw fallback."""
     if not os.path.exists(pdf_path):
-        print(f"[ERROR] Berkas '{pdf_path}' tidak ditemukan.", file=sys.stderr)
+        print(f"[ERROR] File '{pdf_path}' not found.", file=sys.stderr)
         sys.exit(1)
 
-    # Jika file teks/mock markdown diberikan langsung
     if pdf_path.endswith(".txt") or pdf_path.endswith(".md"):
         with open(pdf_path, "r", encoding="utf-8", errors="ignore") as f:
             return f.read()
@@ -45,23 +44,21 @@ def extract_text_from_pdf(pdf_path):
             )
             return res.stdout
         except Exception as e:
-            print(f"[WARN] pdftotext gagal: {e}", file=sys.stderr)
+            print(f"[WARN] pdftotext failed: {e}", file=sys.stderr)
 
-    # Fallback jika file binary PDF tidak bisa diurai via pdftotext
-    print("[WARN] pdftotext tidak tersedia, membaca teks mentah...", file=sys.stderr)
+    print("[WARN] pdftotext unavailable, reading raw PDF stream...", file=sys.stderr)
     try:
         with open(pdf_path, "rb") as f:
             raw = f.read().decode("latin1", errors="ignore")
-            # Ekstraksi string teks dalam kurung PDF (Tj / TJ)
             strings = re.findall(r"\(([^\)]+)\)\s*Tj", raw)
             return "\n".join(strings) if strings else raw
     except Exception as e:
-        print(f"[ERROR] Gagal membaca berkas: {e}", file=sys.stderr)
+        print(f"[ERROR] Failed to read file: {e}", file=sys.stderr)
         sys.exit(1)
 
 
 def detect_institution(text, filename):
-    """Deteksi nama universitas / institut / politeknik."""
+    """Detect university, institute, or polytechnic name."""
     patterns = [
         r"(UNIVERSITAS\s+[A-Z0-9\s]+)",
         r"(INSTITUT\s+[A-Z0-9\s]+)",
@@ -75,18 +72,16 @@ def detect_institution(text, filename):
         m = re.search(pat, text)
         if m:
             found = m.group(1).strip()
-            # Bersihkan baris berlebih
             found = found.split("\n")[0].strip()
             if len(found) > 8 and len(found) < 60:
                 return found
 
-    # Fallback dari nama file (contoh: pedoman-its.pdf -> ITS)
     base = os.path.basename(pdf_slug(filename)).replace("-", " ").title()
     return base
 
 
 def pdf_slug(path):
-    """Buat slug ID dari nama berkas atau nama institusi."""
+    """Generate a slug ID from a file path or institution name."""
     base = os.path.basename(path).rsplit(".", 1)[0]
     base = re.sub(r"^(pedoman|buku|panduan|skripsi|ta|format)[-_]?", "", base, flags=re.I)
     base = re.sub(r"[^a-zA-Z0-9]+", "-", base).strip("-").lower()
@@ -94,8 +89,7 @@ def pdf_slug(path):
 
 
 def detect_margins(text):
-    """Deteksi batas margin (top, bottom, left, right)."""
-    # Pola shorthand 4-4-3-3 atau 4 4 3 3 (kiri-atas-kanan-bawah atau atas-kiri-bawah-kanan)
+    """Detect page margins (top, bottom, left, right)."""
     if re.search(r"4\s*[-–,]\s*4\s*[-–,]\s*3\s*[-–,]\s*3", text):
         return {"top": "4cm", "bottom": "3cm", "left": "4cm", "right": "3cm"}
     if re.search(r"3\s*[-–,]\s*3\s*[-–,]\s*3\s*[-–,]\s*3", text):
@@ -103,7 +97,6 @@ def detect_margins(text):
 
     margins = {"top": "2.5cm", "bottom": "2.5cm", "left": "2.5cm", "right": "2.5cm"}
 
-    # Pola spesifik bahasa Indonesia
     m_left = re.search(r"(?:kiri|left)\s*[:=]?\s*([0-9]+(?:[.,][0-9]+)?)\s*cm", text, re.I)
     m_top = re.search(r"(?:atas|top)\s*[:=]?\s*([0-9]+(?:[.,][0-9]+)?)\s*cm", text, re.I)
     m_right = re.search(r"(?:kanan|right)\s*[:=]?\s*([0-9]+(?:[.,][0-9]+)?)\s*cm", text, re.I)
@@ -118,7 +111,6 @@ def detect_margins(text):
     if m_bottom:
         margins["bottom"] = f"{m_bottom.group(1).replace(',', '.')}cm"
 
-    # Deteksi format skripsi jilid umum jika terdeteksi teks jilid
     if re.search(r"(jilid|hardcover|penjilidan)", text, re.I) and not m_left:
         margins["left"] = "4cm"
         margins["top"] = "4cm"
@@ -129,15 +121,14 @@ def detect_margins(text):
 
 
 def detect_typography(text):
-    """Deteksi font family, size, line spacing, dan indent."""
+    """Detect font family, size, line spacing, and first-line indent."""
     typo = {
         "font_family": "Libertinus Serif",
         "font_size": "12pt",
-        "line_spacing": "0.75em",  # 0.75em = 1.5 spasi di Typst
+        "line_spacing": "0.75em",
         "first_line_indent": "1.25cm",
     }
 
-    # Deteksi Font
     if re.search(r"Arial", text, re.I):
         typo["font_family"] = "Arial"
     elif re.search(r"Calibri", text, re.I):
@@ -145,20 +136,17 @@ def detect_typography(text):
     elif re.search(r"Times\s*New\s*Roman", text, re.I):
         typo["font_family"] = "Libertinus Serif"
 
-    # Deteksi Ukuran Font
     m_sz = re.search(r"(?:ukuran|font\s*size|size)\s*[:=]?\s*([0-9]+)\s*(?:pt|point)?", text, re.I)
     if m_sz:
         typo["font_size"] = f"{m_sz.group(1)}pt"
 
-    # Deteksi Spasi Baris
     if re.search(r"(?:spasi|line\s*spacing)\s*[:=]?\s*(?:ganda|2(?:\.0)?|double)", text, re.I):
-        typo["line_spacing"] = "1.0em"  # double spacing
+        typo["line_spacing"] = "1.0em"
     elif re.search(r"(?:spasi|line\s*spacing)\s*[:=]?\s*1[,.]15", text, re.I):
         typo["line_spacing"] = "0.55em"
     elif re.search(r"(?:spasi|line\s*spacing)\s*[:=]?\s*(?:1[,.]5|satu\s*setengah)", text, re.I):
         typo["line_spacing"] = "0.75em"
 
-    # Deteksi Indentasi
     m_ind = re.search(r"(?:indentasi|alinea|awal\s*paragraf)\s*[:=]?\s*([0-9]+(?:[.,][0-9]+)?)\s*cm", text, re.I)
     if m_ind:
         typo["first_line_indent"] = f"{m_ind.group(1).replace(',', '.')}cm"
@@ -167,7 +155,7 @@ def detect_typography(text):
 
 
 def detect_headings(text):
-    """Deteksi format penomoran bab dan sub-bab."""
+    """Detect chapter and section heading numbering format."""
     headings = {
         "chapter_prefix": "BAB ",
         "chapter_num_format": "roman",
@@ -175,11 +163,9 @@ def detect_headings(text):
         "subsub_dot": False,
     }
 
-    # Cek BAB 1 vs BAB I
     if re.search(r"BAB\s+[0-9]+\b", text) and not re.search(r"BAB\s+[IVXLCDM]+\b", text):
         headings["chapter_num_format"] = "arabic"
 
-    # Cek sub-bab trailing dot (1.1. vs 1.1)
     if re.search(r"\b1\.1\s+[A-Z]", text):
         headings["sub_dot"] = False
     elif re.search(r"\b1\.1\.\s+[A-Z]", text):
@@ -189,69 +175,68 @@ def detect_headings(text):
 
 
 def detect_cover(text):
-    """Deteksi opsi sampul depan (apakah dosen pembimbing dicantumkan)."""
+    """Detect cover page options (such as whether supervisor names are shown)."""
     cover = {
         "show_lecturer": True,
         "logo_width": "4cm",
     }
-    # Jika ada klausul eksplisit bahwa sampul luar tidak mencantumkan pembimbing (seperti ITB)
     if re.search(r"sampul\s*(?:luar|depan)?\s*tanpa\s*(?:nama)?\s*(?:dosen|pembimbing)", text, re.I):
         cover["show_lecturer"] = False
     return cover
 
 
 def build_preset_yaml(preset_id, name, margins, typo, headings, cover):
-    """Hasilkan string YAML preset standar."""
+    """Build standard preset YAML content."""
     hide_lecturer_yaml = ""
     if not cover["show_lecturer"]:
         hide_lecturer_yaml = "\ncover_hide_lecturer: true"
 
     return f"""# Preset: {name}
-# Dihasilkan secara otomatis oleh scan-preset.py
+# Generated automatically by scan-preset.py
 preset_id: "{preset_id}"
 name: "{name}"
-description: "Format otomatis hasil pemindaian pedoman akademik {name}."
+description: "Auto-extracted formatting preset from {name} guidelines."
 
-# 1. Geometri & Margin Halaman
+# 1. Page Geometry & Margins
 margin_top: {margins['top']}
 margin_bottom: {margins['bottom']}
 margin_left: {margins['left']}
 margin_right: {margins['right']}
 
-# 2. Tipografi & Spasi
+# 2. Typography & Spacing
 font_family: "{typo['font_family']}"
 font_size: {typo['font_size']}
 line_spacing: {typo['line_spacing']}
 first_line_indent: {typo['first_line_indent']}
 
-# 3. Penomoran Heading
+# 3. Heading Numbering
 heading_chapter_prefix: "{headings['chapter_prefix']}"
 heading_chapter_num_format: "{headings['chapter_num_format']}"
 heading_sub_dot: {str(headings['sub_dot']).lower()}
 heading_subsub_dot: {str(headings['subsub_dot']).lower()}
 
-# 4. Pengaturan Halaman Sampul
+# 4. Cover Page Settings
 cover_show_lecturer: {str(cover['show_lecturer']).lower()}{hide_lecturer_yaml}
 cover_logo_width: {cover['logo_width']}
 """
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Scan pedoman penulisan PDF dan buat preset kampus otomatis.")
-    parser.add_argument("pdf_path", help="Path ke berkas PDF pedoman penulisan kampus")
-    parser.add_argument("--preset-id", help="ID unik preset (contoh: unpad-skripsi)")
-    parser.add_argument("--name", help="Nama lengkap institusi / preset")
-    parser.add_argument("--output-dir", default="presets", help="Direktori output penyimpanan preset")
-    parser.add_argument("--non-interactive", action="store_true", help="Jalankan otomatis tanpa prompt interaktif")
-    parser.add_argument("--apply", action="store_true", help="Terapkan preset langsung ke metadata.yml")
+    parser = argparse.ArgumentParser(description="Scan a formatting guideline PDF and generate a Nyerast preset YAML.")
+    parser.add_argument("pdf_path", help="Path to the guideline PDF or text file")
+    parser.add_argument("--preset-id", help="Unique preset ID (e.g. unpad-skripsi)")
+    parser.add_argument("--name", help="Full institution or preset name")
+    parser.add_argument("--output-dir", default="presets", help="Output directory for the generated preset")
+    parser.add_argument("--non-interactive", action="store_true", help="Run without interactive confirmation prompt")
+    parser.add_argument("--apply", action="store_true", help="Apply the generated preset to metadata.yml")
 
     args = parser.parse_args()
 
-    print(f"\n[1/3] Membaca dan menganalisis berkas: {args.pdf_path}...")
+    print(f"\n[1/3] Reading and analyzing file: {args.pdf_path}...")
     text = extract_text_from_pdf(args.pdf_path)
-    print(f"      Total teks terdeteksi: {len(text.split())} kata")
+    print(f"      Extracted text: {len(text.split())} words")
 
-    print("[2/3] Mengekstraksi aturan penulisan akademik...")
+    print("[2/3] Extracting academic formatting rules...")
     inst_name = args.name or detect_institution(text, args.pdf_path)
     pid = args.preset_id or pdf_slug(inst_name or args.pdf_path)
     margins = detect_margins(text)
@@ -260,20 +245,20 @@ def main():
     cover = detect_cover(text)
 
     print("\n" + "=" * 56)
-    print("        HASIL DETEKSI ATURAN FORMAT KAMPUS")
+    print("          DETECTED FORMATTING PRESET RULES")
     print("=" * 56)
-    print(f"  * ID Preset       : {pid}")
-    print(f"  * Nama Institusi  : {inst_name}")
-    print(f"  * Margin Halaman  : Atas {margins['top']}, Bawah {margins['bottom']}, Kiri {margins['left']}, Kanan {margins['right']}")
-    print(f"  * Tipografi       : {typo['font_family']} {typo['font_size']} (Spasi: {typo['line_spacing']}, Indent: {typo['first_line_indent']})")
-    print(f"  * Penomoran Bab   : {headings['chapter_prefix']}{'I' if headings['chapter_num_format'] == 'roman' else '1'} (Sub-bab dot: {headings['sub_dot']})")
-    print(f"  * Sampul Depan    : Dosen={'Ya' if cover['show_lecturer'] else 'Tidak'}, Lebar Logo={cover['logo_width']}")
+    print(f"  * Preset ID       : {pid}")
+    print(f"  * Institution     : {inst_name}")
+    print(f"  * Page Margins    : Top {margins['top']}, Bottom {margins['bottom']}, Left {margins['left']}, Right {margins['right']}")
+    print(f"  * Typography      : {typo['font_family']} {typo['font_size']} (Spacing: {typo['line_spacing']}, Indent: {typo['first_line_indent']})")
+    print(f"  * Chapter Heading : {headings['chapter_prefix']}{'I' if headings['chapter_num_format'] == 'roman' else '1'} (Sub-dot: {headings['sub_dot']})")
+    print(f"  * Cover Page      : Show Lecturer={'Yes' if cover['show_lecturer'] else 'No'}, Logo Width={cover['logo_width']}")
     print("=" * 56 + "\n")
 
     if not args.non_interactive:
-        confirm = input("Simpan konfigurasi preset di atas? [Y/n]: ").strip().lower()
+        confirm = input("Save the detected preset configuration? [Y/n]: ").strip().lower()
         if confirm in ("n", "no"):
-            print("[INFO] Pembuatan preset dibatalkan.")
+            print("[INFO] Preset creation canceled.")
             sys.exit(0)
 
     os.makedirs(args.output_dir, exist_ok=True)
@@ -283,7 +268,7 @@ def main():
     with open(out_file, "w", encoding="utf-8") as f:
         f.write(yaml_content)
 
-    print(f"[3/3] [OK] Preset berhasil disimpan ke: {out_file}")
+    print(f"[3/3] [OK] Preset saved to: {out_file}")
 
     if args.apply:
         meta_file = "metadata.yml" if os.path.exists("metadata.yml") else ("templates/default/metadata.yml" if os.path.exists("templates/default/metadata.yml") else "metadata.yml")
@@ -300,11 +285,11 @@ def main():
                 content += f'\npreset: "{pid}"\n'
             with open(meta_file, "w", encoding="utf-8") as f:
                 f.write(content)
-            print(f"[OK] Preset '{pid}' telah diterapkan ke metadata.yml!")
+            print(f"[OK] Applied preset '{pid}' to metadata.yml")
 
-    print(f"\nUntuk menggunakan preset ini, jalankan:")
-    print(f"  ./laporan preset apply {pid}")
-    print(f"  ./laporan build\n")
+    print("\nTo use this preset, run:")
+    print(f"  nyerast preset apply {pid}")
+    print("  nyerast build\n")
 
 
 if __name__ == "__main__":

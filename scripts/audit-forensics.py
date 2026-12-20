@@ -128,7 +128,7 @@ def analyze_text(text):
     if sentence_count < 2 or word_count < 20:
         return {
             "status": "SKIPPED",
-            "message": "Teks terlalu pendek untuk dianalisis forensik",
+            "message": "Text too short for writing-pattern analysis",
             "word_count": word_count,
             "sentence_count": sentence_count,
             "pattern_score": 0,
@@ -197,12 +197,12 @@ def collect_files(target):
     return sorted(glob.glob(target))
 
 def main():
-    parser = argparse.ArgumentParser(description="Heuristic Writing Pattern Audit")
-    parser.add_argument("target", nargs="?", default=None, help="File atau direktori Markdown yang akan diaudit")
-    parser.add_argument("--dir", dest="dir_target", default=None, help="Direktori Markdown yang akan diaudit")
-    parser.add_argument("--all", action="store_true", help="Audit seluruh berkas Markdown di dalam repositori")
-    parser.add_argument("--json", action="store_true", help="Keluarkan hasil dalam format JSON terstruktur")
-    parser.add_argument("--strict", "--fail-on-ai", action="store_true", dest="strict", help="Gagal jika skor pola tulisan heuristik melebihi 15; bukan estimasi penggunaan AI")
+    parser = argparse.ArgumentParser(description="Nyerast Heuristic Writing Pattern Audit")
+    parser.add_argument("target", nargs="?", default=None, help="Markdown file or directory to audit")
+    parser.add_argument("--dir", dest="dir_target", default=None, help="Markdown directory to audit")
+    parser.add_argument("--all", action="store_true", help="Audit all Markdown files in the repository")
+    parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON output")
+    parser.add_argument("--strict", "--fail-on-ai", action="store_true", dest="strict", help="Exit non-zero if heuristic writing-pattern score exceeds 15; not an AI detector")
     args = parser.parse_args()
 
     target_path = args.target if args.target is not None else args.dir_target
@@ -234,9 +234,9 @@ def main():
 
     if not files:
         if args.json:
-            print(json.dumps({"error": "Tidak ada berkas Markdown yang ditemukan"}))
+            print(json.dumps({"error": "No Markdown files found"}))
         else:
-            print("Tidak ada berkas Markdown yang ditemukan untuk diaudit.")
+            print("No Markdown files found to audit.")
         sys.exit(1)
 
     results = {}
@@ -273,7 +273,7 @@ def main():
         sys.exit(1 if failed_strict else 0)
 
     print("=" * 70)
-    print("          LAPORAN GENERATOR - WRITING PATTERN AUDIT")
+    print("               NYERAST - WRITING PATTERN AUDIT")
     print("=" * 70)
     for path, res in results.items():
         try:
@@ -296,8 +296,8 @@ def main():
 
     print("-" * 70)
     status_msg = "PASSED (FEW PATTERN FLAGS)" if not failed_strict else "FAILED (PATTERN SCORE THRESHOLD EXCEEDED)"
-    print(f"Rangkuman: {len(files)} berkas | {total_words} kata | Max pattern score: {max_pattern_score}/98 | Status: {status_msg}")
-    print("Skor ini adalah heuristik pola tulisan, bukan probabilitas penggunaan AI atau bukti kepengarangan.")
+    print(f"Summary: {len(files)} file(s) | {total_words} words | Max pattern score: {max_pattern_score}/98 | Status: {status_msg}")
+    print("This score measures heuristic writing patterns; it is not an AI probability or proof of authorship.")
     print("=" * 70)
     sys.exit(1 if failed_strict else 0)
 

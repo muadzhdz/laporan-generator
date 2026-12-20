@@ -160,19 +160,19 @@ def find_bib_file(custom_path=None):
     return None
 
 def main():
-    parser = argparse.ArgumentParser(description="CrossRef DOI Citation Verifier")
-    parser.add_argument("--bib", default=None, help="Path ke berkas references.bib")
-    parser.add_argument("--json", action="store_true", help="Keluarkan hasil dalam format JSON terstruktur")
-    parser.add_argument("--cache", default=".cache/doi_cache.json", help="Path berkas cache DOI")
-    parser.add_argument("--offline", action="store_true", help="Hanya gunakan cache lokal tanpa request jaringan")
+    parser = argparse.ArgumentParser(description="Nyerast Crossref DOI Citation Verifier")
+    parser.add_argument("--bib", default=None, help="Path to references.bib file")
+    parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON output")
+    parser.add_argument("--cache", default=".cache/doi_cache.json", help="Path to DOI cache file")
+    parser.add_argument("--offline", action="store_true", help="Use local cache only without outbound network requests")
     args = parser.parse_args()
 
     bib_path = find_bib_file(args.bib)
     if not bib_path:
         if args.json:
-            print(json.dumps({"error": "Berkas references.bib tidak ditemukan"}))
+            print(json.dumps({"error": "references.bib file not found"}))
         else:
-            print("Berkas references.bib tidak ditemukan.")
+            print("references.bib file not found.")
         sys.exit(1)
 
     cache = load_cache(args.cache)
@@ -264,28 +264,28 @@ def main():
         display_bib = bib_path
 
     print("=" * 70)
-    print("           LAPORAN GENERATOR - CITATION DOI VERIFIER")
+    print("               NYERAST - CITATION DOI VERIFIER")
     print("=" * 70)
-    print(f"Berkas BibTeX: {display_bib}")
-    print(f"Total Entri  : {len(entries)} (DOI: {verified_count + failed_count + unverified_count}, Non-DOI: {non_doi_count})")
+    print(f"BibTeX File  : {display_bib}")
+    print(f"Total Entries: {len(entries)} (DOI: {verified_count + failed_count + unverified_count}, Non-DOI: {non_doi_count})")
     print("-" * 70)
     for r in results:
         k = r["key"]
         if not r.get("has_doi"):
-            print(f"[~] {k:24} | PRIMARY DOC (Non-DOI: Buku / Regulasi / Prosiding)")
+            print(f"[~] {k:24} | PRIMARY DOC (Non-DOI: Book / Regulation / Proceedings)")
         elif r.get("valid") is True:
             print(f"[+] {k:24} | VERIFIED HTTP 200 OK | DOI: {r.get('doi')}")
         elif r.get("valid") is None:
             print(f"[?] {k:24} | UNVERIFIED (OFFLINE) | DOI: {r.get('doi')}")
         else:
-            print(f"[-] {k:24} | INVALID / HALLUCINATED | {r.get('error')} | DOI: {r.get('doi')}")
+            print(f"[-] {k:24} | INVALID DOI | {r.get('error')} | DOI: {r.get('doi')}")
     print("-" * 70)
     if failed_count > 0:
-        print(f"HASIL: PERINGATAN! Ditemukan {failed_count} DOI tidak valid / fiktif.")
+        print(f"RESULT: WARNING! Found {failed_count} invalid or unreachable DOI(s).")
     elif unverified_count > 0:
-        print(f"HASIL: VERIFIKASI OFFLINE BELUM LENGKAP ({verified_count} terverifikasi, {unverified_count} belum ada di cache).")
+        print(f"RESULT: OFFLINE VERIFICATION INCOMPLETE ({verified_count} verified, {unverified_count} not in local cache).")
     else:
-        print(f"HASIL: 100% SITASI DOI TERVERIFIKASI REAL ({verified_count} DOI lolos, 0 halusinasi)")
+        print(f"RESULT: 100% DOI CITATIONS VERIFIED ({verified_count} valid DOI(s), 0 failed)")
     print("=" * 70)
     sys.exit(1 if failed_count > 0 else 0)
 

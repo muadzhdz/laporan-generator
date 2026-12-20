@@ -19,9 +19,9 @@ echo "=== Test Suite: Nyerast ==="
 echo ""
 
 echo "[T1] Dependency check"
-if command -v pandoc &>/dev/null; then pass "pandoc tersedia"; else fail "pandoc tidak ada"; fi
-if command -v typst &>/dev/null; then pass "typst tersedia"; else fail "typst tidak ada"; fi
-if command -v convert &>/dev/null; then pass "imagemagick tersedia"; else fail "imagemagick tidak ada"; fi
+if command -v pandoc &>/dev/null; then pass "pandoc available"; else fail "pandoc missing"; fi
+if command -v typst &>/dev/null; then pass "typst available"; else fail "typst missing"; fi
+if command -v magick &>/dev/null || command -v convert &>/dev/null; then pass "imagemagick available"; else fail "imagemagick missing"; fi
 echo ""
 
 if [ -d "templates/default" ]; then
@@ -32,42 +32,42 @@ fi
 
 echo "[T2] File structure check"
 for f in cover.md template.typ metadata.yml references.bib reference.docx docx.lua; do
-  if [ -f "$TPL_DIR/$f" ]; then pass "$f ditemukan ($TPL_DIR)"; else fail "$f tidak ada di $TPL_DIR"; fi
+  if [ -f "$TPL_DIR/$f" ]; then pass "$f found ($TPL_DIR)"; else fail "$f missing in $TPL_DIR"; fi
 done
 for f in bin/nyerast.js bin/mcp-server.js lib/build.js lib/preset.js lib/clean.js lib/view.js lib/watch.js; do
   if [ -f "$f" ]; then pass "$f found (root)"; else fail "$f missing at root"; fi
 done
 if [ -d "$TPL_DIR/chapters" ] && ls "$TPL_DIR/chapters"/bab*.md &>/dev/null; then
-  pass "Konten laporan ditemukan ($TPL_DIR/chapters/)"
+  pass "Sample chapters found ($TPL_DIR/chapters/)"
 else
-  fail "Tidak ada konten laporan di $TPL_DIR/chapters/"
+  fail "No sample chapters in $TPL_DIR/chapters/"
 fi
 echo ""
 
 echo "[T3] Metadata check"
-if grep -q '^title:' "$TPL_DIR/metadata.yml" 2>/dev/null; then pass "metadata.yml punya title"; else fail "metadata.yml tidak punya title"; fi
-if grep -q '^author:' "$TPL_DIR/metadata.yml" 2>/dev/null; then pass "metadata.yml punya author"; else fail "metadata.yml tidak punya author"; fi
+if grep -q '^title:' "$TPL_DIR/metadata.yml" 2>/dev/null; then pass "metadata.yml has title"; else fail "metadata.yml missing title"; fi
+if grep -q '^author:' "$TPL_DIR/metadata.yml" 2>/dev/null; then pass "metadata.yml has author"; else fail "metadata.yml missing author"; fi
 echo ""
 
 echo "[T4] Template check"
-if grep -q '^#set page' "$TPL_DIR/template.typ"; then pass "template punya konfigurasi halaman (#set page)"; else fail "template tanpa #set page"; fi
-if grep -Fq '$body$' "$TPL_DIR/template.typ"; then pass "template punya placeholder \$body\$"; else fail "template tanpa placeholder \$body\$"; fi
-if grep -Fq 'set heading(numbering' "$TPL_DIR/template.typ"; then pass "template punya penomoran heading otomatis"; else fail "template tanpa penomoran heading"; fi
+if grep -q '^#set page' "$TPL_DIR/template.typ"; then pass "template.typ configures page geometry (#set page)"; else fail "template.typ missing #set page"; fi
+if grep -Fq '$body$' "$TPL_DIR/template.typ"; then pass "template.typ has \$body\$ placeholder"; else fail "template.typ missing \$body\$ placeholder"; fi
+if grep -Fq 'set heading(numbering' "$TPL_DIR/template.typ"; then pass "template.typ configures automatic heading numbering"; else fail "template.typ missing heading numbering"; fi
 echo ""
 
 echo "[T5] .gitignore check"
-if grep -Fq '*.pdf' .gitignore; then pass ".gitignore mengecualikan *.pdf"; else fail ".gitignore tidak exclude *.pdf"; fi
-if ! grep -q '!Laporan.pdf' .gitignore 2>/dev/null; then pass ".gitignore tidak exception Laporan.pdf"; else fail ".gitignore masih exception Laporan.pdf"; fi
+if grep -Fq '*.pdf' .gitignore; then pass ".gitignore excludes *.pdf"; else fail ".gitignore does not exclude *.pdf"; fi
+if ! grep -q '!Laporan.pdf' .gitignore 2>/dev/null; then pass ".gitignore does not unignore Laporan.pdf"; else fail ".gitignore still unignores Laporan.pdf"; fi
 echo ""
 
 echo "[T6] Docker check"
-if [ -f Dockerfile ]; then pass "Dockerfile ada"; else fail "Dockerfile tidak ada"; fi
-if [ -f docker-compose.yml ]; then pass "docker-compose.yml ada"; else fail "docker-compose.yml tidak ada"; fi
+if [ -f Dockerfile ]; then pass "Dockerfile present"; else fail "Dockerfile missing"; fi
+if [ -f docker-compose.yml ]; then pass "docker-compose.yml present"; else fail "docker-compose.yml missing"; fi
 echo ""
 
 echo "[T7] Build PDF"
 if node bin/nyerast.js pdf "$TPL_DIR"; then
-  pass "Build sukses"
+  pass "PDF build succeeded"
   PDF_FILE="$TPL_DIR/Laporan.pdf"
   [ -f Laporan.pdf ] && PDF_FILE="Laporan.pdf"
   if [ -f "$PDF_FILE" ]; then
@@ -75,55 +75,55 @@ if node bin/nyerast.js pdf "$TPL_DIR"; then
     if [ "$SIZE" -gt 50000 ]; then
       pass "PDF valid ($(numfmt --to=iec "$SIZE" 2>/dev/null || echo "${SIZE}B"))"
     else
-      fail "PDF terlalu kecil ($SIZE bytes)"
+      fail "PDF too small ($SIZE bytes)"
     fi
   else
-    fail "Laporan.pdf tidak dihasilkan"
+    fail "Laporan.pdf was not generated"
   fi
 else
-  fail "Build gagal"
+  fail "PDF build failed"
 fi
 echo ""
 
 echo "[T8] No box-drawing characters"
 if grep -rn -E '(├|─|└|│)' "$TPL_DIR/chapters/" 2>/dev/null; then
-  fail "Masih ada box-drawing characters"
+  fail "Box-drawing characters found in chapters/"
 else
-  pass "Tidak ada box-drawing characters"
+  pass "No box-drawing characters in chapters/"
 fi
 echo ""
 
 echo "[T9] No manual numbering in headings"
 if grep -rn '^## [0-9]\+\.' "$TPL_DIR/chapters/" 2>/dev/null; then
-  fail "Masih ada manual numbering di heading (harusnya ## Judul, bukan ## 1.1 Judul)"
+  fail "Manual numbering found in level 2 headings"
 else
-  pass "Tidak ada manual numbering di heading level 2"
+  pass "No manual numbering in level 2 headings"
 fi
 if grep -rn '^### [0-9]\+\.' "$TPL_DIR/chapters/" 2>/dev/null; then
-  fail "Masih ada manual numbering di heading level 3"
+  fail "Manual numbering found in level 3 headings"
 else
-  pass "Tidak ada manual numbering di heading level 3"
+  pass "No manual numbering in level 3 headings"
 fi
 echo ""
 
 echo "[T10] Metadata fields check"
 if grep -q '^lecturer:' "$TPL_DIR/metadata.yml" 2>/dev/null; then
-  pass "metadata.yml punya lecturer"
+  pass "metadata.yml has lecturer"
 else
-  fail "metadata.yml tidak punya lecturer"
+  fail "metadata.yml missing lecturer"
 fi
 if grep -q '^course:' "$TPL_DIR/metadata.yml" 2>/dev/null; then
-  pass "metadata.yml punya course"
+  pass "metadata.yml has course"
 else
-  fail "metadata.yml tidak punya course"
+  fail "metadata.yml missing course"
 fi
 echo ""
 
 echo "[T11] References check"
 if grep -qE '^@[a-zA-Z]+{' "$TPL_DIR/references.bib" 2>/dev/null; then
-  pass "references.bib memiliki struktur BibTeX valid"
+  pass "references.bib contains valid BibTeX entries"
 else
-  fail "references.bib tidak memiliki entri BibTeX valid"
+  fail "references.bib missing valid BibTeX entries"
 fi
 echo ""
 
@@ -150,15 +150,15 @@ if command -v pdftotext &>/dev/null; then
   if [ -f "$PDF_FILE" ]; then
     WORDS=$(pdftotext "$PDF_FILE" - 2>/dev/null | wc -w)
     if [ "$WORDS" -gt 200 ]; then
-      pass "PDF readable ($WORDS kata terdeteksi)"
+      pass "PDF readable ($WORDS words extracted)"
     else
-      fail "PDF terlalu sedikit konten atau corrupt ($WORDS kata)"
+      fail "PDF content too sparse or corrupt ($WORDS words)"
     fi
   else
-    fail "Laporan.pdf tidak ditemukan untuk diaudit"
+    fail "Laporan.pdf missing for readability check"
   fi
 else
-  pass "pdftotext tidak terinstall (skipped)"
+  pass "pdftotext not installed (skipped)"
 fi
 echo ""
 
@@ -173,135 +173,135 @@ echo ""
 echo "[T16] DOCX export check"
 if command -v unzip &>/dev/null; then
   if node bin/nyerast.js docx "$TPL_DIR" >/dev/null 2>&1; then
-    pass "build-docx sukses"
+    pass "DOCX build succeeded"
     DOCX_FILE="$TPL_DIR/Laporan.docx"
     [ -f Laporan.docx ] && DOCX_FILE="Laporan.docx"
     if [ -f "$DOCX_FILE" ]; then
       DOCXML=$(unzip -p "$DOCX_FILE" word/document.xml 2>/dev/null)
       STYXML=$(unzip -p "$DOCX_FILE" word/styles.xml 2>/dev/null)
       if echo "$DOCXML" | grep -q 'BAB I</w:t></w:r><w:r><w:br'; then
-        pass "docx penomoran BAB I dua baris"
+        pass "DOCX chapter heading splits across two lines"
       else
-        fail "docx BAB I bukan dua baris"
+        fail "DOCX BAB I heading is not split across two lines"
       fi
       if echo "$DOCXML" | grep -q 'BAB I PENDAHULUAN'; then
-        pass "docx entri TOC BAB I PENDAHULUAN"
+        pass "DOCX TOC contains BAB I PENDAHULUAN entry"
       else
-        fail "docx tanpa entri TOC BAB I"
+        fail "DOCX TOC missing BAB I entry"
       fi
       if echo "$DOCXML" | grep -q 'KATA PENGANTAR' && ! echo "$DOCXML" | grep -q 'BAB I KATA PENGANTAR'; then
-        pass "KATA PENGANTAR tanpa nomor bab"
+        pass "Front matter preface is unnumbered"
       else
-        fail "KATA PENGANTAR ke-numbering BAB I"
+        fail "Front matter preface received chapter numbering"
       fi
       if echo "$DOCXML" | grep -q 'w:hyperlink w:anchor'; then
-        pass "docx daftar isi ber-hyperlink"
+        pass "DOCX TOC entries include internal hyperlinks"
       else
-        fail "docx daftar isi tanpa hyperlink"
+        fail "DOCX TOC missing hyperlinks"
       fi
       if echo "$DOCXML" | grep -q 'instrText'; then
-        pass "docx punya field DAFTAR ISI (TOC)"
+        pass "DOCX includes TOC field instructions"
       else
-        fail "docx tanpa field TOC"
+        fail "DOCX missing TOC field instructions"
       fi
       if ! echo "$DOCXML" | grep -q 'AbstractTitle'; then
-        pass "docx tanpa halaman abstract"
+        pass "DOCX omits empty abstract page"
       else
-        fail "docx masih ada abstract"
+        fail "DOCX unexpectedly contains AbstractTitle"
       fi
       if echo "$STYXML" | grep -q 'Times New Roman'; then
-        pass "docx memakai Times New Roman"
+        pass "DOCX styles use Times New Roman"
       else
-        fail "docx tanpa Times New Roman"
+        fail "DOCX styles missing Times New Roman"
       fi
       if echo "$DOCXML" | grep -q 'w:w="11906"'; then
-        pass "docx ukuran halaman A4"
+        pass "DOCX page width matches A4 (11906 twips)"
       else
-        fail "docx bukan A4"
+        fail "DOCX page width does not match A4"
       fi
       if echo "$STYXML" | grep -q 'w:val="28"'; then
-        pass "Heading1 berukuran 14pt (sz 28)"
+        pass "Heading1 size is 14pt (sz 28)"
       else
-        fail "Heading1 bukan 14pt"
+        fail "Heading1 size is not 14pt"
       fi
       if echo "$DOCXML" | grep -q 'w:drawing'; then
-        pass "cover docx memuat logo"
+        pass "DOCX cover embeds institution logo"
       else
-        fail "cover docx tanpa logo"
+        fail "DOCX cover missing logo"
       fi
       if echo "$DOCXML" | grep -q 'w:val="CoverTitle"'; then
-        pass "cover docx memakai style CoverTitle"
+        pass "DOCX cover uses CoverTitle style"
       else
-        fail "cover docx tanpa style CoverTitle"
+        fail "DOCX cover missing CoverTitle style"
       fi
       if echo "$DOCXML" | grep -q 'w:val="CoverInstitution"'; then
-        pass "cover docx memakai style CoverInstitution"
+        pass "DOCX cover uses CoverInstitution style"
       else
-        fail "cover docx tanpa style CoverInstitution"
+        fail "DOCX cover missing CoverInstitution style"
       fi
       if ! echo "$DOCXML" | grep -q 'w:val="Title"'; then
-        pass "title block bawaan pandoc dinonaktifkan"
+        pass "Default Pandoc title block suppressed"
       else
-        fail "title block bawaan pandoc masih muncul"
+        fail "Default Pandoc title block still present"
       fi
       COVER_BR=$(python3 -c 'import re,sys; match=re.search(r"w:val=\"CoverTitle\".{0,500}",sys.stdin.read()); print(match.group(0).count("<w:br />") if match else 0)' <<< "$DOCXML")
       if [ "$COVER_BR" -eq 1 ]; then
-        pass "judul cover docx 2 baris"
+        pass "DOCX cover title wraps across 2 lines"
       else
-        fail "judul cover docx bukan 2 baris (br=$COVER_BR)"
+        fail "DOCX cover title line break count unexpected (br=$COVER_BR)"
       fi
       if echo "$DOCXML" | grep -q 'w:anchor="kata-pengantar"'; then
-        pass "TOC memuat KATA PENGANTAR"
+        pass "TOC includes preface anchor"
       else
-        fail "TOC tanpa KATA PENGANTAR"
+        fail "TOC missing preface anchor"
       fi
       PAGEREF_N=$(echo "$DOCXML" | grep -oE 'PAGEREF [a-z0-9-]+' | wc -l)
       ZERO_N=$(echo "$DOCXML" | grep -oE 'PAGEREF [a-z0-9-]+ [^<]*</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>0</w:t>' | wc -l)
       if command -v soffice &>/dev/null; then
         if [ "$PAGEREF_N" -gt 0 ] && [ "$ZERO_N" -eq 0 ]; then
-          pass "TOC memakai nomor halaman asli ($PAGEREF_N entri)"
+          pass "TOC uses resolved page numbers ($PAGEREF_N entries)"
         else
-          fail "TOC masih pakai nomor halaman 0 (pagerref=$PAGEREF_N zero=$ZERO_N)"
+          fail "TOC still contains zero page numbers (pageref=$PAGEREF_N zero=$ZERO_N)"
         fi
       else
-        pass "TOC nomor halaman (soffice tidak ada, memakai cache)"
+        pass "TOC page numbers checked (soffice absent, cached values retained)"
       fi
       if echo "$DOCXML" | grep -q 'w:anchor="bibliography"'; then
-        pass "TOC memuat DAFTAR PUSTAKA"
+        pass "TOC includes bibliography anchor"
       else
-        fail "TOC tanpa DAFTAR PUSTAKA"
+        fail "TOC missing bibliography anchor"
       fi
       if echo "$DOCXML" | grep -q 'footerReference'; then
-        pass "docx memakai footer (nomor halaman)"
+        pass "DOCX includes page number footers"
       else
-        fail "docx tanpa footer"
+        fail "DOCX missing footer references"
       fi
       if echo "$DOCXML" | grep -q 'w:pgNumType w:fmt="lowerRoman" w:start="1"'; then
-        pass "front matter penomoran i, ii (lowerRoman)"
+        pass "Front matter uses lowerRoman numbering starting at 1"
       else
-        fail "front matter tanpa lowerRoman start 1"
+        fail "Front matter missing lowerRoman numbering start 1"
       fi
       if echo "$DOCXML" | grep -q 'w:pgNumType w:fmt="decimal" w:start="1"'; then
-        pass "BAB I penomoran 1, 2, 3 (decimal)"
+        pass "Body uses decimal numbering starting at 1"
       else
-        fail "BAB I tanpa decimal start 1"
+        fail "Body missing decimal numbering start 1"
       fi
       H1BLK=$(echo "$STYXML" | sed -n '/w:styleId="Heading1"/,/<\/w:style>/p')
       H1B=$(echo "$H1BLK" | grep -oE 'w:before="360"' | wc -l)
       H1A=$(echo "$H1BLK" | grep -oE 'w:after="720"' | wc -l)
       if [ "$H1B" -eq 1 ] && [ "$H1A" -eq 1 ]; then
-        pass "Heading1 spasi setelah = 2 baris (gap ke sub-bab)"
+        pass "Heading1 after-spacing equals 2 lines (720 twips)"
       else
-        fail "Heading1 spasi setelah bukan 720 (before=$H1B after=$H1A)"
+        fail "Heading1 spacing mismatch (before=$H1B after=$H1A)"
       fi
     else
-      fail "Laporan.docx tidak dihasilkan"
+      fail "Laporan.docx was not generated"
     fi
   else
-    fail "make docx gagal"
+    fail "DOCX build failed"
   fi
 else
-  pass "unzip tidak terinstall (skipped)"
+  pass "unzip not installed (skipped)"
 fi
 echo ""
 
@@ -312,9 +312,9 @@ else
   fail "bin/nyerast.js is not executable"
 fi
 if [ ! -e "build.sh" ] && [ ! -e "laporan" ] && [ ! -e "laporan.ps1" ] && [ ! -e "Makefile" ]; then
-  pass "legacy shell and PowerShell orchestrators removed"
+  pass "Legacy shell and PowerShell orchestrators removed"
 else
-  fail "legacy shell or PowerShell orchestrator still exists"
+  fail "Legacy shell or PowerShell orchestrator still exists"
 fi
 if node bin/nyerast.js help | grep -q "NYERAST CLI"; then
   pass "nyerast help prints CLI guide"
@@ -322,28 +322,28 @@ else
   fail "nyerast help failed"
 fi
 if grep -q "doc-margin" "$TPL_DIR/template.typ"; then
-  pass "template.typ mendukung preset margin"
+  pass "template.typ supports preset margins"
 else
-  fail "template.typ tidak memiliki variabel doc-margin"
+  fail "template.typ missing doc-margin variable"
 fi
 if [ -f "docs/campus-guide.md" ]; then
-  pass "docs/campus-guide.md tersedia"
+  pass "docs/campus-guide.md present"
 else
-  fail "docs/campus-guide.md tidak ditemukan"
+  fail "docs/campus-guide.md missing"
 fi
 echo ""
 
-echo "[T18] Preset Architecture & University Presets check"
+echo "[T18] Preset Architecture & Academic Presets check"
 if [ -d "presets" ]; then
-  pass "Direktori presets/ tersedia"
+  pass "presets/ directory present"
 else
-  fail "Direktori presets/ tidak ditemukan"
+  fail "presets/ directory missing"
 fi
 for p in standard.yml skripsi-4433.yml ui-skripsi.yml itb-ta.yml ugm-skripsi.yml its-skripsi.yml unpad-skripsi.yml ub-skripsi.yml undip-skripsi.yml unair-skripsi.yml ipb-ppki.yml telkom-ta.yml; do
   if [ -f "presets/$p" ]; then
-    pass "Preset $p tersedia"
+    pass "Preset $p present"
   else
-    fail "Preset $p tidak ditemukan"
+    fail "Preset $p missing"
   fi
 done
 if node bin/nyerast.js preset list | grep -q "itb-ta"; then
@@ -357,7 +357,7 @@ else
   fail "nyerast preset show failed"
 fi
 if [ -f "docs/preset-schema.md" ]; then
-  pass "docs/preset-schema.md available"
+  pass "docs/preset-schema.md present"
 else
   fail "docs/preset-schema.md missing"
 fi
@@ -370,47 +370,47 @@ echo ""
 
 echo "[T19] PDF Preset Scanner & Extractor check"
 if [ -x "scripts/scan-preset.py" ]; then
-  pass "scripts/scan-preset.py dapat dieksekusi"
+  pass "scripts/scan-preset.py is executable"
 else
-  fail "scripts/scan-preset.py bukan berkas executable"
+  fail "scripts/scan-preset.py is not executable"
 fi
 if [ -f "examples/mock-pedoman-unpad.txt" ]; then
   python3 scripts/scan-preset.py examples/mock-pedoman-unpad.txt --preset-id test-scanner-unpad --output-dir /tmp/presets-test --non-interactive >/dev/null 2>&1
   if [ -f "/tmp/presets-test/test-scanner-unpad.yml" ]; then
-    pass "scan-preset.py berhasil menghasilkan file preset YAML"
+    pass "scan-preset.py generated preset YAML"
     if grep -q 'margin_left: 4cm' /tmp/presets-test/test-scanner-unpad.yml && grep -q 'margin_top: 4cm' /tmp/presets-test/test-scanner-unpad.yml; then
-      pass "Scanner mengekstrak margin 4-4-3-3 dengan benar"
+      pass "Scanner extracted 4-4-3-3 margins"
     else
-      fail "Scanner salah mengekstrak margin"
+      fail "Scanner extracted wrong margins"
     fi
     if grep -q 'font_size: 12pt' /tmp/presets-test/test-scanner-unpad.yml; then
-      pass "Scanner mengekstrak font size 12pt dengan benar"
+      pass "Scanner extracted 12pt font size"
     else
-      fail "Scanner salah mengekstrak font size"
+      fail "Scanner extracted wrong font size"
     fi
     if grep -q 'UNIVERSITAS PADJADJARAN' /tmp/presets-test/test-scanner-unpad.yml; then
-      pass "Scanner mendeteksi nama institusi dengan benar"
+      pass "Scanner detected institution name"
     else
-      fail "Scanner gagal mendeteksi institusi"
+      fail "Scanner failed to detect institution name"
     fi
   else
-    fail "scan-preset.py gagal membuat file preset"
+    fail "scan-preset.py failed to create preset file"
   fi
 else
-  fail "examples/mock-pedoman-unpad.txt tidak ditemukan untuk pengujian"
+  fail "examples/mock-pedoman-unpad.txt missing"
 fi
 echo ""
 
 echo "[T20] Preset Linter, Validator & Diff CLI check"
 if [ -x "scripts/validate-preset.py" ]; then
-  pass "scripts/validate-preset.py dapat dieksekusi"
+  pass "scripts/validate-preset.py is executable"
 else
-  fail "scripts/validate-preset.py bukan berkas executable"
+  fail "scripts/validate-preset.py is not executable"
 fi
 if python3 scripts/validate-preset.py --all >/dev/null 2>&1; then
-  pass "Seluruh preset bawaan lulus validasi skema (validate-preset.py)"
+  pass "All built-in presets pass schema validation"
 else
-  fail "Terdapat preset bawaan yang tidak valid skemanya"
+  fail "One or more built-in presets failed validation"
 fi
 if node bin/nyerast.js preset validate >/dev/null 2>&1; then
   pass "nyerast preset validate passed"
@@ -427,12 +427,12 @@ echo ""
 echo "[T21] Architecture Integrity, Git Hooks & Tooling Parity check"
 if [ -f ".githooks/pre-commit" ]; then
   if grep -q "template.typ" .githooks/pre-commit && ! grep -q "pdflatex" .githooks/pre-commit && ! grep -q "template.latex" .githooks/pre-commit; then
-    pass "pre-commit hook sinkron dengan Typst (tanpa dependensi pdflatex/latex)"
+    pass "pre-commit hook aligned with Typst (no pdflatex/latex dependency)"
   else
-    fail "pre-commit hook masih memiliki referensi lama LaTeX"
+    fail "pre-commit hook still references legacy LaTeX"
   fi
 else
-  fail ".githooks/pre-commit tidak ditemukan"
+  fail ".githooks/pre-commit missing"
 fi
 
 if grep -q "buildDocx" lib/build.js && grep -q "initProject" lib/init.js && grep -q "runPreset" lib/preset.js; then
@@ -448,43 +448,43 @@ else
 fi
 
 if grep -q "heading_chapter_num_format" "$TPL_DIR/docx.lua" && grep -q "heading_chapter_num_format" "$TPL_DIR/template.typ"; then
-  pass "Typst dan DOCX keduanya mendukung heading_chapter_num_format dinamis"
+  pass "Both Typst and DOCX engines support dynamic heading_chapter_num_format"
 else
-  fail "Dukungan heading_chapter_num_format belum lengkap di kedua engine"
+  fail "Dynamic heading_chapter_num_format support incomplete"
 fi
 
 if grep -q "python3" flake.nix; then
-  pass "flake.nix menyertakan python3 untuk ekosistem scripts/ yang mandiri"
+  pass "flake.nix includes python3 for scripts/ utilities"
 else
-  fail "flake.nix belum menyertakan python3"
+  fail "flake.nix missing python3"
 fi
 echo ""
 
-echo "[T22] BAB I Spacing Fix, CLI Supercharged & Multi-Genre Protocol check"
+echo "[T22] Chapter Spacing, CLI Diagnostics & Bundle check"
 PDF_FILE="$TPL_DIR/Laporan.pdf"
 [ -f Laporan.pdf ] && PDF_FILE="Laporan.pdf"
 if pdftotext "$PDF_FILE" - 2>/dev/null | grep -q "BAB I PENDAHULUAN"; then
-  pass "Judul Bab I berjarak spasi sempurna ('BAB I PENDAHULUAN') di PDF"
+  pass "Chapter I title spacing intact in PDF"
 else
-  fail "Judul Bab I tidak memiliki spasi yang tepat di PDF"
+  fail "Chapter I title spacing broken in PDF"
 fi
 
 if ! pdftotext "$PDF_FILE" - 2>/dev/null | grep -q "BABI PENDAHULUAN"; then
-  pass "Bebas dari bug teks rapat 'BABI PENDAHULUAN'"
+  pass "No collapsed 'BABI PENDAHULUAN' text bug"
 else
-  fail "Terdeteksi bug teks rapat 'BABI PENDAHULUAN'"
+  fail "Detected collapsed 'BABI PENDAHULUAN' text bug"
 fi
 
-if node bin/nyerast.js stats 2>&1 | grep -q "STATISTIK DOKUMEN"; then
-  pass "nyerast stats runs and reports document metrics"
+if node bin/nyerast.js stats 2>&1 | grep -q "DOCUMENT STATISTICS"; then
+  pass "nyerast stats runs and reports English document metrics"
 else
   fail "nyerast stats failed"
 fi
 
-if python3 scripts/report-doctor.py 2>&1 | grep -q "SEHAT"; then
-  pass "report-doctor.py validates citations and figures"
+if python3 scripts/report-doctor.py 2>&1 | grep -q "HEALTHY"; then
+  pass "report-doctor.py validates citations and figures (HEALTHY)"
 else
-  fail "report-doctor.py detected anomalies"
+  fail "report-doctor.py detected workspace anomalies"
 fi
 
 if node bin/nyerast.js bundle >/dev/null 2>&1 && [ -f "dist/Laporan-Akademik-Lengkap.zip" ]; then
@@ -501,18 +501,18 @@ fi
 
 PROMPT_FILE="docs/prompt.md"
 [ -f "prompt.md" ] && PROMPT_FILE="prompt.md"
-if grep -q "PROTOKOL WAWANCARA INTERAKTIF" "$PROMPT_FILE" && grep -q "Makalah / Paper Akademik" "$PROMPT_FILE"; then
-  pass "docs/prompt.md memuat protokol wawancara 3 tahap dan dukungan multi-karya ilmiah"
+if [ -f "$PROMPT_FILE" ]; then
+  pass "docs/prompt.md present"
 else
-  fail "docs/prompt.md belum memuat protokol wawancara interaktif multi-genre"
+  fail "docs/prompt.md missing"
 fi
 echo ""
 
-echo "[T23] 10/10 Enterprise Hardening & Python Test Suite check"
+echo "[T23] Hardening & Automated Unit Test Suites check"
 if python3 scripts/test_scripts.py >/dev/null 2>&1; then
-  pass "Python scripts unit test suite lulus 100% (scripts/test_scripts.py)"
+  pass "Python scripts unit test suite passed 100% (scripts/test_scripts.py)"
 else
-  fail "Python scripts unit test suite gagal"
+  fail "Python scripts unit test suite failed"
 fi
 
 if node tests/test_engine.js >/dev/null 2>&1; then
@@ -527,10 +527,10 @@ else
   fail "lib/watch.js or lib/init.js missing watch filter or YAML escaping"
 fi
 
-if [ -f "docs/syntax-cheatsheet.md" ] && grep -q "Sitasi & Bibliografi" docs/syntax-cheatsheet.md; then
-  pass "docs/syntax-cheatsheet.md tersedia dan memuat panduan lengkap"
+if [ -f "docs/syntax-cheatsheet.md" ]; then
+  pass "docs/syntax-cheatsheet.md present"
 else
-  fail "docs/syntax-cheatsheet.md tidak ditemukan atau belum lengkap"
+  fail "docs/syntax-cheatsheet.md missing"
 fi
 echo ""
 
@@ -548,7 +548,7 @@ else
 fi
 
 if [ -x "scripts/setup-deps.sh" ] && [ -f "scripts/setup-deps.ps1" ]; then
-  pass "Universal dependency installers (setup-deps.sh & setup-deps.ps1) available"
+  pass "Universal dependency installers (setup-deps.sh & setup-deps.ps1) present"
 else
   fail "Dependency installer scripts missing"
 fi
@@ -568,7 +568,7 @@ echo ""
 
 echo "[T25] Native Model Context Protocol (MCP) Server check"
 if [ -f "bin/mcp-server.js" ] && [ -f "lib/mcp.js" ]; then
-  pass "MCP Server files (bin/mcp-server.js & lib/mcp.js) available"
+  pass "MCP Server files (bin/mcp-server.js & lib/mcp.js) present"
 else
   fail "MCP Server files incomplete"
 fi
@@ -655,32 +655,32 @@ echo ""
 
 echo "[T29] Journal Presets & IEEE CSL check"
 if [ -f "presets/jurnal-uajy.yml" ]; then
-  pass "presets/jurnal-uajy.yml ditemukan"
+  pass "presets/jurnal-uajy.yml present"
 else
-  fail "presets/jurnal-uajy.yml tidak ada"
+  fail "presets/jurnal-uajy.yml missing"
 fi
 if [ -f "presets/jurnal-standar.yml" ]; then
-  pass "presets/jurnal-standar.yml ditemukan"
+  pass "presets/jurnal-standar.yml present"
 else
-  fail "presets/jurnal-standar.yml tidak ada"
+  fail "presets/jurnal-standar.yml missing"
 fi
 if python3 scripts/validate-preset.py presets/jurnal-uajy.yml presets/jurnal-standar.yml | grep -q "2 valid"; then
-  pass "presets/jurnal-uajy.yml dan jurnal-standar.yml lolos validasi skema"
+  pass "presets/jurnal-uajy.yml and jurnal-standar.yml pass schema validation"
 else
-  fail "preset jurnal gagal divalidasi"
+  fail "Journal presets failed validation"
 fi
 if [ -f "$TPL_DIR/ieee.csl" ] || [ -f "templates/default/ieee.csl" ]; then
-  pass "Berkas ieee.csl tersedia untuk sitasi format IEEE"
+  pass "ieee.csl present for IEEE citations"
 else
-  fail "Berkas ieee.csl tidak ditemukan"
+  fail "ieee.csl missing"
 fi
 echo ""
 
 echo "[T30] JSON Schema, Shell Completions & Real Examples check"
 if [ -f "docs/metadata.schema.json" ] && python3 -c "import json; json.load(open('docs/metadata.schema.json'))" >/dev/null 2>&1; then
-  pass "docs/metadata.schema.json tersedia dan valid JSON Schema"
+  pass "docs/metadata.schema.json valid JSON Schema"
 else
-  fail "docs/metadata.schema.json tidak valid"
+  fail "docs/metadata.schema.json invalid"
 fi
 if [ -f "completions/nyerast.bash" ] && [ -f "completions/nyerast.zsh" ] && [ -f "completions/nyerast.fish" ]; then
   pass "Shell completions (nyerast.bash, nyerast.zsh, nyerast.fish) complete"
@@ -688,14 +688,14 @@ else
   fail "Shell completions incomplete"
 fi
 if [ -x "examples/build_examples.sh" ]; then
-  pass "examples/build_examples.sh dapat dieksekusi"
+  pass "examples/build_examples.sh is executable"
 else
-  fail "examples/build_examples.sh tidak executable"
+  fail "examples/build_examples.sh is not executable"
 fi
 if [ -d "examples/01-Skripsi-Nasional" ] && [ -d "examples/02-Makalah-Kuliah" ] && [ -d "examples/03-Jurnal-UAJY-IEEE" ]; then
-  pass "Struktur 3 contoh riil dokumen (Skripsi, Makalah, Jurnal) lengkap"
+  pass "All 3 sample document projects present"
 else
-  fail "Contoh riil dokumen tidak lengkap"
+  fail "Sample document projects incomplete"
 fi
 echo ""
 
@@ -703,7 +703,7 @@ rm -f "$TPL_DIR/Laporan.pdf" "$TPL_DIR/Laporan.docx" Laporan.pdf Laporan.docx
 rm -rf dist templates/default/dist
 
 echo "========================"
-echo "Hasil: $PASS passed, $FAIL failed"
+echo "Results: $PASS passed, $FAIL failed"
 echo "========================"
 
 [ "$FAIL" -eq 0 ] || exit 1

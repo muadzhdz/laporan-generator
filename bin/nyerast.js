@@ -67,6 +67,7 @@ function showHelp() {
 
   COMMON OPTIONS:
     --preset <id>       Select a preset during init (e.g. standard, itb-ta, jurnal-uajy)
+    --eject-template    Copy template.typ, docx.lua, reference.docx, and CSL styles locally
     --strict            Fail audit when heuristic writing-pattern score exceeds 15
     --json              Emit machine-readable JSON output
     --all               Include all Markdown files or all supported AI hosts

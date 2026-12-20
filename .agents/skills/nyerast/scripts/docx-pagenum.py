@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Isi nilai halaman asli ke field PAGEREF di daftar isi DOCX.
+"""Populate cached PAGEREF page numbers in a DOCX Table of Contents.
 
-Dua-pass:
-  1. Render DOCX (yang sudah di-finalize section-nya) via LibreOffice
-     (soffice --headless) menjadi PDF.
-  2. Baca nomor halaman setiap heading dari teks PDF (footer per halaman),
-     lalu tulis sebagai nilai cache PAGEREF di daftar isi.
+Two-pass workflow:
+  1. Render the finalized DOCX to PDF via LibreOffice (soffice --headless).
+  2. Read each heading's page footer from the rendered PDF and write the
+     resolved page number into the TOC PAGEREF cache.
 
-Hasil: daftar isi menampilkan nomor halaman asli di aplikasi manapun
-(Word, LibreOffice, Google Docs) tanpa perlu update field manual.
+Result: the TOC displays accurate page numbers in Word, LibreOffice, and
+Google Docs without requiring a manual field update.
 
-Kalau soffice/pdftotext tidak tersedia, output = input (Word tetap
-memperbarui field saat dibuka karena updateFields=true).
+If soffice or pdftotext is unavailable, the input DOCX is copied unchanged
+(Word still updates fields on open because updateFields=true is enabled).
 
 Usage:
   python3 scripts/docx-pagenum.py input.docx output.docx
@@ -129,8 +128,7 @@ def main():
     shutil.copy(src, dst)
 
     if not shutil.which("soffice") or not shutil.which("pdftotext"):
-        print("[warn] docx-pagenum: soffice/pdftotext tidak ada, nomor halaman "
-              "daftar isi memakai nilai cache (Word tetap update saat dibuka)")
+        print("[warn] docx-pagenum: soffice/pdftotext unavailable; TOC page numbers keep cached values (Word updates on open)")
         return
 
     with zipfile.ZipFile(src, "r") as zin:
@@ -141,24 +139,24 @@ def main():
     try:
         pdf = render_pdf(src)
     except (subprocess.TimeoutExpired, subprocess.SubprocessError) as err:
-        print(f"[warn] docx-pagenum: render LibreOffice gagal/timeout ({err}), nomor halaman memakai nilai cache default.")
+        print(f"[warn] docx-pagenum: LibreOffice render failed/timed out ({err}); keeping default cached page numbers.")
         return
 
     try:
         pages = page_texts(pdf)
     except (subprocess.TimeoutExpired, subprocess.SubprocessError) as err:
-        print(f"[warn] docx-pagenum: ekstraksi teks PDF gagal/timeout ({err}), nomor halaman memakai nilai cache default.")
+        print(f"[warn] docx-pagenum: PDF text extraction failed/timed out ({err}); keeping default cached page numbers.")
         return
     finally:
         shutil.rmtree(os.path.dirname(pdf), ignore_errors=True)
 
     toc_start = find_toc_start(pages)
     if not toc_start:
-        print("[warn] docx-pagenum: halaman DAFTAR ISI tidak ditemukan di render")
+        print("[warn] docx-pagenum: TOC page not found in rendered PDF")
         return
     first_dec = first_decimal_page(pages, toc_start)
     if not first_dec:
-        print("[warn] docx-pagenum: halaman body (decimal) tidak ditemukan")
+        print("[warn] docx-pagenum: decimal body page not found in rendered PDF")
         return
 
     entries = parse_entries(doc)
@@ -169,11 +167,11 @@ def main():
         else:
             page = find_page(pages, needle_of(text), first_dec, max(pages))
         if not page:
-            print(f"[warn] docx-pagenum: heading '{text}' tidak ditemukan di render")
+            print(f"[warn] docx-pagenum: heading '{text}' not found in rendered PDF")
             continue
         value = footer_of(pages[page])
         if not (ROMAN.match(value) or DECIMAL.match(value)):
-            print(f"[warn] docx-pagenum: footer halaman {page} tidak valid: {value!r}")
+            print(f"[warn] docx-pagenum: invalid footer on page {page}: {value!r}")
             continue
         new_para = re.sub(
             r'(<w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t[^>]*>)[^<]*(</w:t>)',
@@ -183,13 +181,13 @@ def main():
         )
         doc = doc.replace(para, new_para)
         injected += 1
-        print(f"[OK] {text} -> halaman {page} (nomor {value})")
+        print(f"[OK] {text} -> page {page} (number {value})")
 
     items["word/document.xml"] = doc.encode("utf-8")
     with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zout:
         for n, content in items.items():
             zout.writestr(n, content)
-    print(f"[OK] docx-pagenum: {injected} nomor halaman diisi -> {dst}")
+    print(f"[OK] docx-pagenum: {injected} page numbers injected -> {dst}")
 
 
 if __name__ == "__main__":

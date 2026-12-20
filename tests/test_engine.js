@@ -33,6 +33,7 @@ async function runTests() {
   const viewMod = require("../lib/view");
   const watchMod = require("../lib/watch");
   const setupMod = require("../lib/setup");
+  const initMod = require("../lib/init");
   const syncHosts = require("../lib/sync-hosts");
   const uninstallMod = require("../lib/uninstall");
 
@@ -210,11 +211,131 @@ async function runTests() {
     const initCliRes = runCli(["init", initDir, "--preset", "standard"]);
     assert.strictEqual(initCliRes.status, 0, initCliRes.stderr);
     assert.ok(fs.existsSync(path.join(initDir, "metadata.yml")));
+    assert.ok(fs.existsSync(path.join(initDir, "cover.md")));
     assert.ok(fs.existsSync(path.join(initDir, "chapters")));
+    assert.ok(fs.existsSync(path.join(initDir, "references.bib")));
+    for (const forbidden of ["scripts", "presets", "template.typ", "docx.lua", "reference.docx", "apa.csl", "ieee.csl"]) {
+      assert.strictEqual(fs.existsSync(path.join(initDir, forbidden)), false, "Thin init must not copy " + forbidden);
+    }
 
-    const statsCliRes = runCli(["stats", initDir, "--json"]);
+    fs.appendFileSync(path.join(initDir, "metadata.yml"), "\n# author-marker\n", "utf8");
+    const ejectExistingRes = runCli(["init", initDir, "--eject-template"]);
+    assert.strictEqual(ejectExistingRes.status, 0, ejectExistingRes.stderr);
+    for (const tpl of ["template.typ", "docx.lua", "reference.docx", "apa.csl", "ieee.csl"]) {
+      assert.strictEqual(fs.existsSync(path.join(initDir, tpl)), true, "--eject-template must copy " + tpl);
+    }
+    assert.ok(fs.readFileSync(path.join(initDir, "metadata.yml"), "utf8").includes("# author-marker"));
+
+    const thinBuildDir = path.join(tmpRoot, "thin-build-proj");
+    const thinInitRes = runCli(["init", thinBuildDir, "--preset", "standard"]);
+    assert.strictEqual(thinInitRes.status, 0, thinInitRes.stderr);
+    const statsCliRes = runCli(["stats", thinBuildDir, "--json"]);
     assert.strictEqual(statsCliRes.status, 0, statsCliRes.stderr);
-    console.log("  ✔ [AC-3] Pure Node.js CLI and package.json checks passed");
+    const statsTextRes = runCli(["stats", thinBuildDir]);
+    assert.strictEqual(statsTextRes.status, 0, statsTextRes.stderr);
+    assert.strictEqual(/STATISTIK DOKUMEN|Total Kata|Estimasi Halaman/i.test(statsTextRes.stdout), false);
+    const doctorTextRes = runCli(["doctor", thinBuildDir]);
+    assert.strictEqual(/SEHAT|Memeriksa|Ditemukan|tidak ditemukan/i.test(doctorTextRes.stdout + doctorTextRes.stderr), false);
+    const auditTextRes = runCli(["audit", thinBuildDir]);
+    assert.strictEqual(/Pola Tulisan|Ringkasan|Skor Heuristik/i.test(auditTextRes.stdout + auditTextRes.stderr), false);
+    if (hasCommand("pandoc") && hasCommand("typst")) {
+      const thinBuildRes = runCli(["build", thinBuildDir]);
+      assert.strictEqual(thinBuildRes.status, 0, thinBuildRes.stderr);
+      assert.ok(fs.existsSync(path.join(thinBuildDir, "Laporan.pdf")));
+      assert.ok(fs.existsSync(path.join(thinBuildDir, "Laporan.docx")));
+    }
+
+    assert.strictEqual(fs.existsSync(path.join(ROOT, ".agents/skills/nyerast/resources/scripts")), false);
+    assert.strictEqual(fs.existsSync(path.join(ROOT, ".agents/skills/nyerast/scripts/test_scripts.py")), false);
+
+    const stalePkgRoot = path.join(tmpRoot, "stale-pkg");
+    fs.mkdirSync(path.join(stalePkgRoot, "scripts"), { recursive: true });
+    fs.mkdirSync(path.join(stalePkgRoot, ".agents/skills/nyerast/resources/scripts"), { recursive: true });
+    fs.mkdirSync(path.join(stalePkgRoot, ".agents/skills/nyerast/scripts"), { recursive: true });
+    fs.writeFileSync(path.join(stalePkgRoot, "scripts/report-stats.py"), "print('ok')\n", "utf8");
+    fs.writeFileSync(path.join(stalePkgRoot, "scripts/test_scripts.py"), "print('test')\n", "utf8");
+    fs.writeFileSync(path.join(stalePkgRoot, ".agents/skills/nyerast/resources/scripts/old.py"), "stale", "utf8");
+    fs.writeFileSync(path.join(stalePkgRoot, ".agents/skills/nyerast/scripts/test_scripts.py"), "stale", "utf8");
+    syncHosts.syncInternalResources(stalePkgRoot);
+    assert.strictEqual(fs.existsSync(path.join(stalePkgRoot, ".agents/skills/nyerast/resources/scripts")), false);
+    assert.strictEqual(fs.existsSync(path.join(stalePkgRoot, ".agents/skills/nyerast/scripts/test_scripts.py")), false);
+    assert.strictEqual(fs.existsSync(path.join(stalePkgRoot, ".agents/skills/nyerast/scripts/report-stats.py")), true);
+
+    const citeVerifyRes = runCli(["citations", "verify", "--bib", path.join(thinBuildDir, "references.bib"), "--offline"]);
+    assert.strictEqual(/Berkas BibTeX|Total Entri\b|HASIL:|tidak ditemukan/i.test(citeVerifyRes.stdout + citeVerifyRes.stderr), false);
+
+    const missingTplEject = initMod.initProject({
+      targetDir: thinBuildDir,
+      ejectTemplate: true,
+      templateDir: null,
+      silent: true
+    });
+    assert.strictEqual(missingTplEject.success, false);
+    assert.deepStrictEqual(missingTplEject.copiedFiles, []);
+    assert.match(missingTplEject.message, /Bundled template directory not found/);
+
+    const pyBin = hasCommand("python3") ? "python3" : "python";
+    const valRes = spawnSync(pyBin, [path.join(ROOT, "scripts/validate-preset.py"), path.join(ROOT, "presets/standard.yml")], { encoding: "utf8" });
+    assert.strictEqual(valRes.status, 0, valRes.stderr);
+    assert.strictEqual(/Lulus|Gagal|tidak ditemukan|Validasi Preset/i.test(valRes.stdout + valRes.stderr), false);
+
+    const scanHelpRes = spawnSync(pyBin, [path.join(ROOT, "scripts/scan-preset.py"), "--help"], { encoding: "utf8" });
+    assert.strictEqual(scanHelpRes.status, 0, scanHelpRes.stderr);
+    assert.strictEqual(/Ekstraktor|Direktori|Jalankan|Otomatis/i.test(scanHelpRes.stdout + scanHelpRes.stderr), false);
+
+    const scanOutDir = path.join(tmpRoot, "scanned-presets");
+    const scanRunRes = spawnSync(
+      pyBin,
+      [
+        path.join(ROOT, "scripts/scan-preset.py"),
+        path.join(ROOT, "examples/mock-pedoman-unpad.txt"),
+        "--preset-id",
+        "mock-unpad-test",
+        "--output-dir",
+        scanOutDir,
+        "--non-interactive"
+      ],
+      { encoding: "utf8" }
+    );
+    assert.strictEqual(scanRunRes.status, 0, scanRunRes.stderr);
+    assert.strictEqual(/Membaca|Menyimpan|Berhasil disimpan|Dibatalkan/i.test(scanRunRes.stdout + scanRunRes.stderr), false);
+    assert.strictEqual(fs.existsSync(path.join(scanOutDir, "mock-unpad-test.yml")), true);
+
+    const ingestHelpRes = spawnSync(pyBin, [path.join(ROOT, "scripts/ingest.py"), "--help"], { encoding: "utf8" });
+    assert.strictEqual(ingestHelpRes.status, 0, ingestHelpRes.stderr);
+    assert.strictEqual(/Memproses|tidak ditemukan|Gagal/i.test(ingestHelpRes.stdout + ingestHelpRes.stderr), false);
+
+    const bundleDir = path.join(tmpRoot, "bundle-proj");
+    fs.mkdirSync(bundleDir, { recursive: true });
+    fs.writeFileSync(path.join(bundleDir, "Laporan.pdf"), "%PDF-1.4 dummy\n", "utf8");
+    fs.writeFileSync(path.join(bundleDir, "Laporan.docx"), "PK dummy docx\n", "utf8");
+    fs.writeFileSync(path.join(bundleDir, "metadata.yml"), "---\ntitle: \"Demo\"\n...\n", "utf8");
+    fs.writeFileSync(path.join(bundleDir, "references.bib"), "@book{a,title={A},year={2026}}\n", "utf8");
+    fs.writeFileSync(path.join(bundleDir, "cover.md"), "# Cover\n", "utf8");
+    const bundleRes = spawnSync(pyBin, [path.join(ROOT, "scripts/bundle.py"), bundleDir], { encoding: "utf8", cwd: bundleDir });
+    assert.strictEqual(bundleRes.status, 0, bundleRes.stderr);
+    assert.strictEqual(fs.existsSync(path.join(bundleDir, "dist/Laporan-Akademik-Lengkap.zip")), true);
+    assert.strictEqual(/MEMBUNGKUS|PENGEMASAN|Berhasil dibuat|Ukuran Arsip|Gagal mengompilasi/i.test(bundleRes.stdout + bundleRes.stderr), false);
+
+    const bundleNoPathDir = path.join(tmpRoot, "bundle-nopath");
+    fs.mkdirSync(bundleNoPathDir, { recursive: true });
+    fs.writeFileSync(path.join(bundleNoPathDir, "metadata.yml"), "---\ntitle: \"Demo\"\n...\n", "utf8");
+    const pyPathRes = spawnSync(pyBin, ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" });
+    const pyAbsPath = (pyPathRes.stdout || "").trim() || pyBin;
+    const envWithoutPath = Object.fromEntries(
+      Object.entries(process.env).filter(([k]) => k.toUpperCase() !== "PATH")
+    );
+    const bundleMissingBinRes = spawnSync(pyAbsPath, [path.join(ROOT, "scripts/bundle.py"), bundleNoPathDir], {
+      encoding: "utf8",
+      cwd: bundleNoPathDir,
+      env: { ...envWithoutPath, PATH: "" }
+    });
+    assert.strictEqual(bundleMissingBinRes.status, 1);
+    assert.match(bundleMissingBinRes.stderr, /Neither 'node'.*nor 'nyerast'/);
+
+    const testShRaw = fs.readFileSync(path.join(ROOT, "test.sh"), "utf8");
+    assert.strictEqual(/tidak ditemukan|tersedia|berhasil|memiliki|ditemukan \(/i.test(testShRaw), false);
+    console.log("  ✔ [AC-3] Pure Node.js CLI, thin init, slim skills, and English script checks passed");
 
     // AC-5: Host sync, uninstall, setup, plugin manifest, completions, .agents/skills/nyerast
     const plugin = JSON.parse(fs.readFileSync(path.join(ROOT, ".claude-plugin/plugin.json"), "utf8"));
