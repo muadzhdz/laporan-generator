@@ -2,6 +2,7 @@
 preset_id: "telkom-ta"
 name: "Telkom University (Tel-U)"
 description: "Preset awal tugas akhir; sumber yang tersedia khusus untuk program Informatika Telkom University Purwokerto."
+lang: "id"
 
 # 1. Geometri & Margin Halaman pada konfigurasi preset ini
 margin_top: 3cm

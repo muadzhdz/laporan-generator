@@ -38,7 +38,7 @@ $endif$
 #show bibliography: set par(hanging-indent: $if(first_line_indent)$$first_line_indent$$else$1.25cm$endif$, first-line-indent: 0cm)
 
 #let is-journal = ("$doc_type$" == "journal" or "$is_journal$" == "true" or "$cover_show$" == "false")
-#let raw-prefix = if is-journal { "" } else { "$if(heading_chapter_prefix)$$heading_chapter_prefix$$else$BAB $endif$" }
+#let raw-prefix = if is-journal { "" } else { "$if(heading_chapter_prefix)$$heading_chapter_prefix$$else$$if(default_chapter_prefix)$$default_chapter_prefix$$else$CHAPTER $endif$$endif$" }
 #let chapter-prefix = if raw-prefix == "" {
   ""
 } else if raw-prefix.ends-with(" ") {
@@ -70,7 +70,7 @@ $endif$
 })
 
 #show figure.where(kind: image): set figure(
-  supplement: [Gambar],
+  supplement: [$if(figure_supplement)$$figure_supplement$$else$Figure$endif$],
   numbering: it => {
     let ch = counter(heading).get().at(0, default: 1)
     str(ch) + "." + str(it)
@@ -78,7 +78,7 @@ $endif$
 )
 
 #show figure.where(kind: table): set figure(
-  supplement: [Tabel],
+  supplement: [$if(table_supplement)$$table_supplement$$else$Table$endif$],
   numbering: it => {
     let ch = counter(heading).get().at(0, default: 1)
     str(ch) + "." + str(it)
@@ -86,7 +86,7 @@ $endif$
 )
 
 #show figure.where(kind: raw): set figure(
-  supplement: [Listing],
+  supplement: [$if(listing_supplement)$$listing_supplement$$else$Listing$endif$],
   numbering: it => {
     let ch = counter(heading).get().at(0, default: 1)
     str(ch) + "." + str(it)
@@ -332,7 +332,7 @@ $if(lecturer)$
 #if not hide-lecturer [
   #v(0.4cm)
   #align(center)[
-    #text(size: 11pt)[$if(lecturer_label)$$lecturer_label$$else$Dosen Pengampu:$endif$]
+    #text(size: 11pt)[$if(lecturer_label)$$lecturer_label$$else$$if(default_lecturer_label)$$default_lecturer_label$$else$Supervisor:$endif$$endif$]
     #text(size: 12pt, weight: "bold")[$lecturer$]
   ]
 ]
@@ -345,7 +345,7 @@ $endif$
 #v(1fr)
 
 #align(center)[
-  #text(size: 12pt)[Disusun oleh:]
+  #text(size: 12pt)[$if(prepared_by_label)$$prepared_by_label$$else$Prepared by:$endif$]
 ]
 $for(author)$
 #v(0.3cm)
@@ -371,20 +371,20 @@ $endfor$
 
 $if(approval)$
 #align(center)[
-  #text(size: 14pt, weight: "bold")[LEMBAR PENGESAHAN]
+  #text(size: 14pt, weight: "bold")[$if(approval_title)$$approval_title$$else$APPROVAL SHEET$endif$]
   #v(0.8cm)
   #text(size: 12pt, weight: "bold")[#title-lines]
 ]
 #v(0.5cm)
 #align(center)[
-  #text(size: 11pt)[Disusun oleh:] \
+  #text(size: 11pt)[$if(prepared_by_label)$$prepared_by_label$$else$Prepared by:$endif$] \
   $for(author)$
   #text(size: 11pt, weight: "bold")[$author.name$] #text(size: 11pt)[($author.nim$)] \
   $endfor$
 ]
 #v(0.5cm)
 #align(center)[
-  #text(size: 11pt)[Telah diperiksa dan disetujui untuk diujikan pada:] \
+  #text(size: 11pt)[$if(approval_statement)$$approval_statement$$else$Has been examined and approved on:$endif$] \
   #text(size: 11pt)[$if(approval.city)$$approval.city$, $endif$$if(approval.date)$$approval.date$$else$$date$$endif$]
 ]
 #v(1cm)
@@ -396,18 +396,18 @@ $if(approval)$
     #text(size: 10.5pt)[$it.role$] \
     #v(2cm)
     #text(size: 10.5pt, weight: "bold")[$it.name$] \
-    $if(it.nip)$#text(size: 9pt)[NIP. $it.nip$]$endif$
+    $if(it.nip)$#text(size: 9pt)[$if(id_number_prefix)$$id_number_prefix$$else$ID. $endif$$it.nip$]$endif$
   ],
   $endfor$
 )
 $if(approval.dean)$
 #v(1cm)
 #align(center)[
-  #text(size: 10.5pt)[Mengetahui,] \
+  #text(size: 10.5pt)[$if(acknowledging_label)$$acknowledging_label$$else$Acknowledged by,$endif$] \
   #text(size: 10.5pt)[$approval.dean.role$] \
   #v(2cm)
   #text(size: 10.5pt, weight: "bold")[$approval.dean.name$] \
-  $if(approval.dean.nip)$#text(size: 9pt)[NIP. $approval.dean.nip$]$endif$
+  $if(approval.dean.nip)$#text(size: 9pt)[$if(id_number_prefix)$$id_number_prefix$$else$ID. $endif$$approval.dean.nip$]$endif$
 ]
 $endif$
 #pagebreak()
@@ -461,7 +461,12 @@ $endif$
 
 ]
 
-#let opt-daftar-gambar = $if(daftar_gambar)$$daftar_gambar$$else$$if(list_of_figures)$$list_of_figures$$else$false$endif$$endif$
-#let opt-daftar-tabel = $if(daftar_tabel)$$daftar_tabel$$else$$if(list_of_tables)$$list_of_tables$$else$false$endif$$endif$
+#let toc-title = [$if(toc_title)$$toc_title$$else$TABLE OF CONTENTS$endif$]
+#let lof-title = [$if(lof_title)$$lof_title$$else$LIST OF FIGURES$endif$]
+#let lot-title = [$if(lot_title)$$lot_title$$else$LIST OF TABLES$endif$]
+#let opt-daftar-gambar = $if(resolved_list_of_figures)$("$resolved_list_of_figures$" == "true")$else$$if(list_of_figures)$$list_of_figures$$else$$if(daftar_gambar)$$daftar_gambar$$else$false$endif$$endif$$endif$
+#let opt-daftar-tabel = $if(resolved_list_of_tables)$("$resolved_list_of_tables$" == "true")$else$$if(list_of_tables)$$list_of_tables$$else$$if(daftar_tabel)$$daftar_tabel$$else$false$endif$$endif$$endif$
+#let opt-list-of-figures = opt-daftar-gambar
+#let opt-list-of-tables = opt-daftar-tabel
 
 $body$

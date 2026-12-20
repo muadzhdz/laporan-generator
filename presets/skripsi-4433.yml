@@ -2,6 +2,7 @@
 preset_id: "skripsi-4433"
 name: "Skripsi Tradisional (4-4-3-3)"
 description: "Format skripsi/tesis jilid tebal (hardcover) dengan margin kiri ekstra 4cm untuk area jilid."
+lang: "id"
 
 # Margin halaman
 margin_top: 4cm

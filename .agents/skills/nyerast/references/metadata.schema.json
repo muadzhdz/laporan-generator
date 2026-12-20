@@ -134,6 +134,30 @@
       ],
       "description": "Nama berkas CSL spesifik"
     },
+    "lang": {
+      "type": "string",
+      "default": "en",
+      "enum": [
+        "en",
+        "id"
+      ],
+      "description": "Document output language (en for English default, id for Indonesian regional formatting)"
+    },
+    "output_name": {
+      "type": "string",
+      "default": "Document",
+      "description": "Safe output basename without path separators or extension (defaults to Document)"
+    },
+    "list_of_figures": {
+      "type": "boolean",
+      "default": false,
+      "description": "Enable List of Figures page in front-matter (takes precedence over daftar_gambar)"
+    },
+    "list_of_tables": {
+      "type": "boolean",
+      "default": false,
+      "description": "Enable List of Tables page in front-matter (takes precedence over daftar_tabel)"
+    },
     "daftar_gambar": {
       "type": "boolean",
       "default": false,

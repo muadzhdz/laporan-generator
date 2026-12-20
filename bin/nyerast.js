@@ -163,7 +163,12 @@ switch (command) {
     break;
   }
   case "watch":
-    runWatch(args.slice(1));
+    try {
+      runWatch(args.slice(1));
+    } catch (err) {
+      console.error("Error: " + err.message);
+      process.exit(1);
+    }
     break;
   case "clean": {
     const targetArg = args.slice(1).find((a) => !a.startsWith("-")) || null;

@@ -289,8 +289,29 @@ async function runMcpTest() {
   const buildRes = await waitForResponse(15, 180000);
   const buildData = JSON.parse(buildRes.result.content[0].text);
   assert.strictEqual(buildData.status, "SUCCESS");
+  assert.strictEqual(buildData.outputName, "Document");
+  assert.strictEqual(path.basename(buildData.pdfPath), "Document.pdf");
+  assert.strictEqual(path.basename(buildData.docxPath), "Document.docx");
   assert.strictEqual(buildData.pdfGenerated, true);
   assert.strictEqual(buildData.docxGenerated, true);
+
+  const unsafeMcpProject = path.join(tempRoot, "unsafe-mcp-output");
+  fs.mkdirSync(path.join(unsafeMcpProject, "chapters"), { recursive: true });
+  fs.writeFileSync(path.join(unsafeMcpProject, "metadata.yml"), 'title: "Bad"\noutput_name: "../escape"\n', "utf8");
+  fs.writeFileSync(path.join(unsafeMcpProject, "chapters/chapter1.md"), "# Intro\n", "utf8");
+  send({
+    jsonrpc: "2.0",
+    id: 142,
+    method: "tools/call",
+    params: {
+      name: "nyerast_build",
+      arguments: { target_dir: unsafeMcpProject, format: "pdf" }
+    }
+  });
+  const unsafeBuildRes = await waitForResponse(142);
+  assert.strictEqual(unsafeBuildRes.result.isError, true);
+  assert.match(unsafeBuildRes.result.content[0].text, /Invalid output_name/);
+  assert.strictEqual(fs.existsSync(path.join(tempRoot, "escape.pdf")), false);
 
   const metaBeforeEject = fs.readFileSync(path.join(testProject, "metadata.yml"), "utf8");
   send({
@@ -343,7 +364,7 @@ async function runMcpTest() {
     params: {
       name: "nyerast_import",
       arguments: {
-        source_file: path.join(testProject, "Laporan.docx"),
+        source_file: path.join(testProject, "Document.docx"),
         target_dir: testProject,
         target_file: "chapters/imported.md"
       }
@@ -364,7 +385,7 @@ async function runMcpTest() {
       params: {
         name: "nyerast_import",
         arguments: {
-          source_file: path.join(testProject, "Laporan.docx"),
+          source_file: path.join(testProject, "Document.docx"),
           target_dir: testProject,
           target_file: "chapters/outside.md"
         }
@@ -465,7 +486,7 @@ async function runMcpTest() {
   assert.strictEqual(JSON.parse(dupRes.result.content[0].text).status, "DUPLICATE");
   assert.strictEqual(fs.readFileSync(path.join(testProject, "references.bib"), "utf8"), bibBeforeDup);
 
-  fs.appendFileSync(path.join(testProject, "chapters/bab1-pendahuluan.md"), "\nReferensi hilang [@missing_cite_key_403].\n", "utf8");
+  fs.appendFileSync(path.join(testProject, "chapters/chapter1-introduction.md"), "\nMissing citation [@missing_cite_key_403].\n", "utf8");
   send({
     jsonrpc: "2.0",
     id: 24,
@@ -478,7 +499,7 @@ async function runMcpTest() {
   assert.strictEqual(errDocJson.status, "ERROR");
   assert.ok(errDocJson.errors_count >= 1);
 
-  const clicheMd = path.join(testProject, "chapters/bab1-pendahuluan.md");
+  const clicheMd = path.join(testProject, "chapters/chapter1-introduction.md");
   fs.writeFileSync(
     clicheMd,
     "# Pendahuluan\n\n" +

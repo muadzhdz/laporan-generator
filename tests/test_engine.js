@@ -52,17 +52,96 @@ async function runTests() {
     assert.strictEqual(buildMod.extractYamlScalar("doc_type", metaFile), "journal");
     assert.strictEqual(buildMod.extractYamlScalar("csl|citation_style", metaFile), "ieee");
 
-    const sorted = ["bab10-end.md", "bab2-lit.md", "bab1-intro.md"].sort(buildMod.naturalCompare);
-    assert.deepStrictEqual(sorted, ["bab1-intro.md", "bab2-lit.md", "bab10-end.md"]);
+    const sorted = ["chapter10-end.md", "chapter2-lit.md", "chapter1-intro.md"].sort(buildMod.naturalCompare);
+    assert.deepStrictEqual(sorted, ["chapter1-intro.md", "chapter2-lit.md", "chapter10-end.md"]);
 
     const emptyThesisDir = path.join(tmpRoot, "empty-thesis");
     fs.mkdirSync(path.join(emptyThesisDir, "chapters"), { recursive: true });
     fs.writeFileSync(path.join(emptyThesisDir, "metadata.yml"), 'title: "Empty"\npreset: standard\n', "utf8");
-    fs.writeFileSync(path.join(emptyThesisDir, "chapters", "notes.md"), "# Notes\n", "utf8");
     assert.throws(
       () => buildMod.collectInputFiles(emptyThesisDir, "thesis"),
-      /bab\*\.md/i
+      /No markdown chapter files/i
     );
+
+    const englishThesisDir = path.join(tmpRoot, "english-thesis");
+    fs.mkdirSync(path.join(englishThesisDir, "chapters"), { recursive: true });
+    fs.writeFileSync(path.join(englishThesisDir, "cover.md"), "# PREFACE {-}\n", "utf8");
+    fs.writeFileSync(path.join(englishThesisDir, "chapters", "chapter10-appendix.md"), "# Appendix\n", "utf8");
+    fs.writeFileSync(path.join(englishThesisDir, "chapters", "chapter2-methods.md"), "# Methods\n", "utf8");
+    fs.writeFileSync(path.join(englishThesisDir, "chapters", "chapter1-intro.md"), "# Intro\n", "utf8");
+    const englishThesisFiles = buildMod.collectInputFiles(englishThesisDir, "thesis");
+    assert.deepStrictEqual(
+      englishThesisFiles.map((f) => path.basename(f)),
+      ["cover.md", "chapter1-intro.md", "chapter2-methods.md", "chapter10-appendix.md"]
+    );
+
+    const legacyBabDir = path.join(tmpRoot, "legacy-bab-thesis");
+    fs.mkdirSync(path.join(legacyBabDir, "chapters"), { recursive: true });
+    fs.writeFileSync(path.join(legacyBabDir, "chapters", "bab2-isi.md"), "# Isi\n", "utf8");
+    fs.writeFileSync(path.join(legacyBabDir, "chapters", "bab1-pendahuluan.md"), "# Pendahuluan\n", "utf8");
+    assert.deepStrictEqual(
+      buildMod.collectInputFiles(legacyBabDir, "thesis").map((f) => path.basename(f)),
+      ["bab1-pendahuluan.md", "bab2-isi.md"]
+    );
+
+    assert.strictEqual(buildMod.sanitizeOutputName("Thesis"), "Thesis");
+    assert.strictEqual(buildMod.sanitizeOutputName("Thesis.pdf"), "Thesis");
+    assert.strictEqual(buildMod.sanitizeOutputName("Thesis.docx"), "Thesis");
+    for (const unsafe of ["", "   ", "../evil", "a/b", "a\\b", "C:evil", ".", "..", ".hidden", ".pdf", "bad\x00name"]) {
+      assert.throws(() => buildMod.sanitizeOutputName(unsafe), /Invalid output_name/, "Must reject unsafe output_name: " + JSON.stringify(unsafe));
+    }
+
+    const localeStage = path.join(tmpRoot, "locale-stage");
+    fs.cpSync(path.join(ROOT, "locales"), path.join(localeStage, "locales"), { recursive: true });
+    fs.cpSync(path.join(ROOT, "presets"), path.join(localeStage, "presets"), { recursive: true });
+
+    fs.writeFileSync(path.join(localeStage, "metadata.yml"), 'title: "En"\npreset: "standard"\n', "utf8");
+    const enSettings = buildMod.resolveDocumentSettings(localeStage);
+    assert.strictEqual(enSettings.lang, "en");
+    assert.strictEqual(enSettings.referenceSectionTitle, "REFERENCES");
+    assert.strictEqual(enSettings.outputName, "Document");
+
+    fs.writeFileSync(path.join(localeStage, "metadata.yml"), 'title: "Id"\npreset: "ui-skripsi"\n', "utf8");
+    const idPresetSettings = buildMod.resolveDocumentSettings(localeStage);
+    assert.strictEqual(idPresetSettings.lang, "id");
+    assert.strictEqual(idPresetSettings.referenceSectionTitle, "DAFTAR PUSTAKA");
+
+    fs.writeFileSync(path.join(localeStage, "metadata.yml"), 'title: "Override"\npreset: "ui-skripsi"\nlang: "en"\n', "utf8");
+    const overrideSettings = buildMod.resolveDocumentSettings(localeStage);
+    assert.strictEqual(overrideSettings.lang, "en");
+    assert.strictEqual(overrideSettings.referenceSectionTitle, "REFERENCES");
+
+    fs.writeFileSync(path.join(localeStage, "metadata.yml"), 'title: "Fallback"\npreset: "standard"\nlang: "zz"\n', "utf8");
+    const fallbackSettings = buildMod.resolveDocumentSettings(localeStage);
+    assert.strictEqual(fallbackSettings.lang, "en");
+
+    const traversalLocale = buildMod.resolveLocaleFile(localeStage, "../../metadata");
+    assert.strictEqual(traversalLocale.lang, "en");
+    assert.strictEqual(path.basename(traversalLocale.localeFile), "en.yml");
+
+    const idInitDir = path.join(tmpRoot, "init-ui-skripsi");
+    initMod.initProject({ targetDir: idInitDir, preset: "ui-skripsi", silent: true });
+    fs.cpSync(path.join(ROOT, "locales"), path.join(idInitDir, "locales"), { recursive: true });
+    fs.cpSync(path.join(ROOT, "presets"), path.join(idInitDir, "presets"), { recursive: true });
+    const idInitSettings = buildMod.resolveDocumentSettings(idInitDir);
+    assert.strictEqual(idInitSettings.lang, "id");
+    assert.strictEqual(idInitSettings.referenceSectionTitle, "DAFTAR PUSTAKA");
+
+    const precInitDir = path.join(tmpRoot, "init-flag-precedence");
+    initMod.initProject({ targetDir: precInitDir, list_of_figures: false, daftar_gambar: true, silent: true });
+    fs.cpSync(path.join(ROOT, "locales"), path.join(precInitDir, "locales"), { recursive: true });
+    fs.cpSync(path.join(ROOT, "presets"), path.join(precInitDir, "presets"), { recursive: true });
+    const precInitSettings = buildMod.resolveDocumentSettings(precInitDir);
+    assert.strictEqual(precInitSettings.showListOfFigures, false);
+
+    fs.writeFileSync(
+      path.join(localeStage, "metadata.yml"),
+      'title: "FlagPrec"\npreset: "standard"\ndaftar_gambar: true\nlist_of_figures: false\ndaftar_tabel: true\n',
+      "utf8"
+    );
+    const flagSettings = buildMod.resolveDocumentSettings(localeStage);
+    assert.strictEqual(flagSettings.showListOfFigures, false);
+    assert.strictEqual(flagSettings.showListOfTables, true);
 
     const journalDir = path.join(tmpRoot, "journal-sample");
     fs.mkdirSync(path.join(journalDir, "chapters"), { recursive: true });
@@ -90,14 +169,28 @@ async function runTests() {
       const pdfRes = buildMod.buildPdf(path.join(ROOT, "templates/default"), {
         outputDir: path.join(tmpRoot, "tpl-out")
       });
+      assert.strictEqual(path.basename(pdfRes.outputPath), "Document.pdf");
       assert.ok(fs.existsSync(pdfRes.outputPath));
       assert.ok(fs.statSync(pdfRes.outputPath).size > 10000);
 
       const docxRes = buildMod.buildDocx(path.join(ROOT, "templates/default"), {
         outputDir: path.join(tmpRoot, "tpl-out")
       });
+      assert.strictEqual(path.basename(docxRes.outputPath), "Document.docx");
       assert.ok(fs.existsSync(docxRes.outputPath));
       assert.ok(fs.statSync(docxRes.outputPath).size > 5000);
+
+      const customDir = path.join(tmpRoot, "custom-out-proj");
+      initMod.initProject({ targetDir: customDir, silent: true });
+      const customMetaPath = path.join(customDir, "metadata.yml");
+      fs.writeFileSync(
+        customMetaPath,
+        fs.readFileSync(customMetaPath, "utf8").replace('preset: "standard"', 'output_name: "CustomThesis.pdf"\npreset: "standard"'),
+        "utf8"
+      );
+      const customPdfRes = buildMod.buildPdf(customDir, { silent: true });
+      assert.strictEqual(path.basename(customPdfRes.outputPath), "CustomThesis.pdf");
+      assert.ok(fs.existsSync(path.join(customDir, "CustomThesis.pdf")));
     }
     console.log("  ✔ [AC-1] lib/build.js core engine checks passed");
 
@@ -141,35 +234,52 @@ async function runTests() {
     const cleanDir = path.join(tmpRoot, "clean-proj");
     fs.mkdirSync(path.join(cleanDir, "chapters"), { recursive: true });
     fs.mkdirSync(path.join(cleanDir, "tmp"), { recursive: true });
-    fs.writeFileSync(path.join(cleanDir, "Laporan.pdf"), "pdf", "utf8");
-    fs.writeFileSync(path.join(cleanDir, "Laporan.docx"), "docx", "utf8");
+    fs.writeFileSync(path.join(cleanDir, "metadata.yml"), 'title: "Clean"\noutput_name: "CustomDoc"\n', "utf8");
+    fs.writeFileSync(path.join(cleanDir, "CustomDoc.pdf"), "pdf", "utf8");
+    fs.writeFileSync(path.join(cleanDir, "Document.pdf"), "pdf", "utf8");
+    fs.writeFileSync(path.join(cleanDir, "Document.docx"), "docx", "utf8");
     fs.writeFileSync(path.join(cleanDir, "tmp", "scratch.txt"), "tmp", "utf8");
-    fs.writeFileSync(path.join(cleanDir, "chapters", "bab1.md"), "# Keep me\n", "utf8");
+    fs.writeFileSync(path.join(cleanDir, "chapters", "chapter1.md"), "# Keep me\n", "utf8");
     const cleanRes = cleanMod.runClean({ cwd: cleanDir, silent: true });
     assert.strictEqual(cleanRes.exitCode, 0);
-    assert.strictEqual(fs.existsSync(path.join(cleanDir, "Laporan.pdf")), false);
-    assert.strictEqual(fs.existsSync(path.join(cleanDir, "Laporan.docx")), false);
+    assert.strictEqual(fs.existsSync(path.join(cleanDir, "CustomDoc.pdf")), false);
+    assert.strictEqual(fs.existsSync(path.join(cleanDir, "Document.pdf")), false);
+    assert.strictEqual(fs.existsSync(path.join(cleanDir, "Document.docx")), false);
     assert.strictEqual(fs.existsSync(path.join(cleanDir, "tmp")), false);
-    assert.strictEqual(fs.existsSync(path.join(cleanDir, "chapters", "bab1.md")), true);
+    assert.strictEqual(fs.existsSync(path.join(cleanDir, "chapters", "chapter1.md")), true);
+
+    const unsafeOutDir = path.join(tmpRoot, "unsafe-output-name");
+    fs.mkdirSync(path.join(unsafeOutDir, "chapters"), { recursive: true });
+    fs.writeFileSync(path.join(unsafeOutDir, "metadata.yml"), 'title: "Bad"\noutput_name: "../escape"\n', "utf8");
+    fs.writeFileSync(path.join(unsafeOutDir, "Document.pdf"), "keep", "utf8");
+    assert.throws(() => buildMod.buildPdf(unsafeOutDir, { silent: true }), /Invalid output_name/);
+    const unsafeClean = cleanMod.runClean({ cwd: unsafeOutDir, silent: true });
+    assert.strictEqual(unsafeClean.exitCode, 1);
+    assert.strictEqual(fs.existsSync(path.join(unsafeOutDir, "Document.pdf")), true);
+    const unsafeView = viewMod.runView({ cwd: unsafeOutDir, silent: true });
+    assert.strictEqual(unsafeView.exitCode, 1);
+    assert.throws(() => watchMod.runWatch([unsafeOutDir]), /Invalid output_name/);
 
     const viewMissing = viewMod.runView({ cwd: cleanDir, silent: true });
     assert.notStrictEqual(viewMissing.exitCode, 0);
 
     const viewDir = path.join(tmpRoot, "view-missing-bin");
     fs.mkdirSync(viewDir, { recursive: true });
-    fs.writeFileSync(path.join(viewDir, "Laporan.pdf"), "%PDF-1.4\n", "utf8");
+    fs.writeFileSync(path.join(viewDir, "Document.pdf"), "%PDF-1.4\n", "utf8");
     const viewNoViewer = viewMod.runView({
       cwd: viewDir,
       silent: true,
-      viewer: { cmd: "nyerast-nonexistent-pdf-viewer-bin", args: [path.join(viewDir, "Laporan.pdf")] }
+      viewer: { cmd: "nyerast-nonexistent-pdf-viewer-bin", args: [path.join(viewDir, "Document.pdf")] }
     });
     assert.strictEqual(viewNoViewer.exitCode, 1);
 
+    assert.strictEqual(watchMod.shouldIgnoreWatchPath("Document.pdf"), true);
+    assert.strictEqual(watchMod.shouldIgnoreWatchPath("Document.docx"), true);
     assert.strictEqual(watchMod.shouldIgnoreWatchPath("Laporan.pdf"), true);
     assert.strictEqual(watchMod.shouldIgnoreWatchPath("Laporan.docx"), true);
     assert.strictEqual(watchMod.shouldIgnoreWatchPath(".git/index"), true);
     assert.strictEqual(watchMod.shouldIgnoreWatchPath("tmp/out.typ"), true);
-    assert.strictEqual(watchMod.shouldIgnoreWatchPath("chapters/bab1.md"), false);
+    assert.strictEqual(watchMod.shouldIgnoreWatchPath("chapters/chapter1-introduction.md"), false);
     assert.strictEqual(watchMod.shouldIgnoreWatchPath("metadata.yml"), false);
     console.log("  ✔ [AC-2] lib/preset.js, clean.js, view.js, watch.js checks passed");
 
@@ -241,12 +351,24 @@ async function runTests() {
     if (hasCommand("pandoc") && hasCommand("typst")) {
       const thinBuildRes = runCli(["build", thinBuildDir]);
       assert.strictEqual(thinBuildRes.status, 0, thinBuildRes.stderr);
-      assert.ok(fs.existsSync(path.join(thinBuildDir, "Laporan.pdf")));
-      assert.ok(fs.existsSync(path.join(thinBuildDir, "Laporan.docx")));
+      assert.ok(fs.existsSync(path.join(thinBuildDir, "Document.pdf")));
+      assert.ok(fs.existsSync(path.join(thinBuildDir, "Document.docx")));
     }
 
     assert.strictEqual(fs.existsSync(path.join(ROOT, ".agents/skills/nyerast/resources/scripts")), false);
     assert.strictEqual(fs.existsSync(path.join(ROOT, ".agents/skills/nyerast/scripts/test_scripts.py")), false);
+    assert.strictEqual(fs.existsSync(path.join(ROOT, ".agents/skills/nyerast/locales/doc/en.yml")), true);
+    assert.strictEqual(fs.existsSync(path.join(ROOT, ".agents/skills/nyerast/locales/doc/id.yml")), true);
+    assert.ok(pkg.files.includes("locales/"));
+
+    const defaultChapters = fs.readdirSync(path.join(ROOT, "templates/default/chapters"));
+    assert.ok(defaultChapters.includes("chapter1-introduction.md"));
+    assert.strictEqual(defaultChapters.some((f) => /^bab/i.test(f)), false);
+
+    const schemaJson = JSON.parse(fs.readFileSync(path.join(ROOT, "docs/metadata.schema.json"), "utf8"));
+    for (const prop of ["lang", "output_name", "list_of_figures", "list_of_tables"]) {
+      assert.ok(schemaJson.properties[prop], "metadata.schema.json must define " + prop);
+    }
 
     const stalePkgRoot = path.join(tmpRoot, "stale-pkg");
     fs.mkdirSync(path.join(stalePkgRoot, "scripts"), { recursive: true });
@@ -307,15 +429,23 @@ async function runTests() {
 
     const bundleDir = path.join(tmpRoot, "bundle-proj");
     fs.mkdirSync(bundleDir, { recursive: true });
-    fs.writeFileSync(path.join(bundleDir, "Laporan.pdf"), "%PDF-1.4 dummy\n", "utf8");
-    fs.writeFileSync(path.join(bundleDir, "Laporan.docx"), "PK dummy docx\n", "utf8");
+    fs.writeFileSync(path.join(bundleDir, "Document.pdf"), "%PDF-1.4 dummy\n", "utf8");
+    fs.writeFileSync(path.join(bundleDir, "Document.docx"), "PK dummy docx\n", "utf8");
     fs.writeFileSync(path.join(bundleDir, "metadata.yml"), "---\ntitle: \"Demo\"\n...\n", "utf8");
     fs.writeFileSync(path.join(bundleDir, "references.bib"), "@book{a,title={A},year={2026}}\n", "utf8");
     fs.writeFileSync(path.join(bundleDir, "cover.md"), "# Cover\n", "utf8");
     const bundleRes = spawnSync(pyBin, [path.join(ROOT, "scripts/bundle.py"), bundleDir], { encoding: "utf8", cwd: bundleDir });
     assert.strictEqual(bundleRes.status, 0, bundleRes.stderr);
-    assert.strictEqual(fs.existsSync(path.join(bundleDir, "dist/Laporan-Akademik-Lengkap.zip")), true);
+    assert.strictEqual(fs.existsSync(path.join(bundleDir, "dist/Document-Bundle.zip")), true);
     assert.strictEqual(/MEMBUNGKUS|PENGEMASAN|Berhasil dibuat|Ukuran Arsip|Gagal mengompilasi/i.test(bundleRes.stdout + bundleRes.stderr), false);
+
+    const badBundleRes = spawnSync(pyBin, [path.join(ROOT, "scripts/bundle.py"), unsafeOutDir], { encoding: "utf8", cwd: unsafeOutDir });
+    assert.strictEqual(badBundleRes.status, 1);
+    assert.match(badBundleRes.stderr, /Invalid output_name/);
+
+    const badStatsRes = spawnSync(pyBin, [path.join(ROOT, "scripts/report-stats.py"), unsafeOutDir], { encoding: "utf8", cwd: unsafeOutDir });
+    assert.strictEqual(badStatsRes.status, 1);
+    assert.match(badStatsRes.stderr, /Invalid output_name/);
 
     const bundleNoPathDir = path.join(tmpRoot, "bundle-nopath");
     fs.mkdirSync(bundleNoPathDir, { recursive: true });

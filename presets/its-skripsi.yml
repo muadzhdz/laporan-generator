@@ -2,6 +2,7 @@
 preset_id: "its-skripsi"
 name: "Institut Teknologi Sepuluh Nopember (ITS)"
 description: "Preset awal untuk tugas akhir ITS; cocokkan nilai format dengan pedoman dan template yang berlaku."
+lang: "id"
 
 # Margin halaman pada konfigurasi preset ini
 margin_top: 3cm

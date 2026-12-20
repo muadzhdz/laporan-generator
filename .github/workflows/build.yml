@@ -42,16 +42,16 @@ jobs:
       - name: Build PDF and DOCX
         run: |
           node bin/nyerast.js build templates/default
-          cp templates/default/Laporan.pdf .
-          cp templates/default/Laporan.docx .
+          cp templates/default/Document.pdf .
+          cp templates/default/Document.docx .
 
       - name: Upload PDF and DOCX artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Nyerast-Sample
           path: |
-            Laporan.pdf
-            Laporan.docx
+            Document.pdf
+            Document.docx
 
   nix-validation:
     runs-on: ubuntu-latest
@@ -101,7 +101,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Project initialization failed: $LASTEXITCODE" }
           node bin/nyerast.js build $project
           if ($LASTEXITCODE -ne 0) { throw "PDF/DOCX build failed: $LASTEXITCODE" }
-          if (-not (Test-Path (Join-Path $project "Laporan.pdf")) -or -not (Test-Path (Join-Path $project "Laporan.docx"))) { throw "Build outputs are missing" }
+          if (-not (Test-Path (Join-Path $project "Document.pdf")) -or -not (Test-Path (Join-Path $project "Document.docx"))) { throw "Build outputs are missing" }
           Remove-Item $project -Recurse -Force -ErrorAction SilentlyContinue
       - name: Test MCP integration on Windows
         shell: pwsh

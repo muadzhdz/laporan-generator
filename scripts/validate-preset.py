@@ -97,6 +97,9 @@ def validate_preset_file(filepath):
         if b in data and str(data[b]).lower() not in ("true", "false"):
             errors.append(f"Field '{b}' must be a boolean (true/false), got '{data[b]}'.")
 
+    if "lang" in data and str(data["lang"]).strip().lower() not in ("en", "id"):
+        errors.append(f"Field 'lang' must be 'en' or 'id', got '{data['lang']}'.")
+
     return errors
 
 

@@ -63,6 +63,10 @@ def strip_fenced_code_blocks(text):
     return "".join(kept_lines)
 
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from output_name import resolve_output_name
+
+
 def count_file_stats(filepath):
     with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
         content = f.read()
@@ -166,20 +170,30 @@ def main():
     est_pages = max(1, round(total_words / 280))
     read_mins = max(1, round(total_words / 200))
 
+    try:
+        output_name = resolve_output_name(os.getcwd())
+    except ValueError as err:
+        print(f"[ERROR] {err}", file=sys.stderr)
+        sys.exit(1)
+
+    pdf_filename = f"{output_name}.pdf"
+    docx_filename = f"{output_name}.docx"
+
     pdf_size = "-"
-    if os.path.isfile("Laporan.pdf"):
-        sz = os.path.getsize("Laporan.pdf")
+    if os.path.isfile(pdf_filename):
+        sz = os.path.getsize(pdf_filename)
         pdf_size = f"{sz / 1024:.1f} KB"
 
     docx_size = "-"
-    if os.path.isfile("Laporan.docx"):
-        sz = os.path.getsize("Laporan.docx")
+    if os.path.isfile(docx_filename):
+        sz = os.path.getsize(docx_filename)
         docx_size = f"{sz / 1024:.1f} KB"
 
     if json_mode:
         result = {
             "title": title,
             "preset": preset,
+            "output_name": output_name,
             "target_dir": os.getcwd(),
             "chapters_count": len(chapter_files),
             "total_words": total_words,
@@ -235,8 +249,8 @@ def main():
     print(f"  * Bibliography Entries  : {bib_count} entries in .bib")
     print("")
     print(f"  {BLUE}{BOLD}[Compiled Artifacts]{NC}")
-    print(f"  * Laporan.pdf           : {pdf_size}")
-    print(f"  * Laporan.docx          : {docx_size}")
+    print(f"  * {pdf_filename:<21} : {pdf_size}")
+    print(f"  * {docx_filename:<21} : {docx_size}")
     print("")
     print(f"  {BLUE}{BOLD}[Word Count by File]{NC}")
     for fname, cnt in file_breakdown:

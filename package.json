@@ -11,6 +11,7 @@
     "bin/",
     "lib/",
     ".agents/",
+    "locales/",
     "presets/",
     "scripts/",
     "templates/",

@@ -1,6 +1,7 @@
 preset_id: "jurnal-standar"
 name: "Standar Jurnal Ilmiah Nasional"
 description: "Format artikel jurnal ilmiah nasional dan open access (Margin 3-3-3-3, 11pt, Spasi Tunggal)."
+lang: "id"
 doc_type: "journal"
 margin_top: 3cm
 margin_bottom: 3cm

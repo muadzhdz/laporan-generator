@@ -1,26 +1,26 @@
-# Preset: Standar Modern
+# Preset: Modern Academic Standard
 preset_id: "standard"
-name: "Standar Modern"
-description: "Format standar modern untuk laporan proyek, tugas kuliah, praktikum, dan makalah."
+name: "Modern Academic Standard"
+description: "Clean modern academic layout for technical reports, essays, coursework, and research manuscripts."
+lang: "en"
 
-# Margin halaman
+# Page Margins
 margin_top: 2cm
 margin_bottom: 3cm
 margin_left: 2.5cm
 margin_right: 2.5cm
 
-# Tipografi
+# Typography
 font_family: "Libertinus Serif"
 font_size: 12pt
 line_spacing: 0.75em
 first_line_indent: 1.25cm
 
-# Penomoran Heading
-heading_chapter_prefix: "BAB "
+# Heading Numbering
 heading_chapter_num_format: "roman"
 heading_sub_dot: true
 heading_subsub_dot: false
 
-# Pengaturan Cover
+# Cover Page
 cover_show_lecturer: true
 cover_logo_width: 4cm

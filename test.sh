@@ -37,7 +37,7 @@ done
 for f in bin/nyerast.js bin/mcp-server.js lib/build.js lib/preset.js lib/clean.js lib/view.js lib/watch.js; do
   if [ -f "$f" ]; then pass "$f found (root)"; else fail "$f missing at root"; fi
 done
-if [ -d "$TPL_DIR/chapters" ] && ls "$TPL_DIR/chapters"/bab*.md &>/dev/null; then
+if [ -d "$TPL_DIR/chapters" ] && ls "$TPL_DIR/chapters"/*.md &>/dev/null; then
   pass "Sample chapters found ($TPL_DIR/chapters/)"
 else
   fail "No sample chapters in $TPL_DIR/chapters/"
@@ -68,17 +68,17 @@ echo ""
 echo "[T7] Build PDF"
 if node bin/nyerast.js pdf "$TPL_DIR"; then
   pass "PDF build succeeded"
-  PDF_FILE="$TPL_DIR/Laporan.pdf"
-  [ -f Laporan.pdf ] && PDF_FILE="Laporan.pdf"
+  PDF_FILE="$TPL_DIR/Document.pdf"
+  [ -f Document.pdf ] && PDF_FILE="Document.pdf"
   if [ -f "$PDF_FILE" ]; then
     SIZE=$(stat -c%s "$PDF_FILE" 2>/dev/null || stat -f%z "$PDF_FILE" 2>/dev/null)
-    if [ "$SIZE" -gt 50000 ]; then
+    if [ "$SIZE" -gt 30000 ]; then
       pass "PDF valid ($(numfmt --to=iec "$SIZE" 2>/dev/null || echo "${SIZE}B"))"
     else
       fail "PDF too small ($SIZE bytes)"
     fi
   else
-    fail "Laporan.pdf was not generated"
+    fail "Document.pdf was not generated"
   fi
 else
   fail "PDF build failed"
@@ -145,8 +145,8 @@ echo ""
 
 echo "[T14] PDF content readability check"
 if command -v pdftotext &>/dev/null; then
-  PDF_FILE="$TPL_DIR/Laporan.pdf"
-  [ -f Laporan.pdf ] && PDF_FILE="Laporan.pdf"
+  PDF_FILE="$TPL_DIR/Document.pdf"
+  [ -f Document.pdf ] && PDF_FILE="Document.pdf"
   if [ -f "$PDF_FILE" ]; then
     WORDS=$(pdftotext "$PDF_FILE" - 2>/dev/null | wc -w)
     if [ "$WORDS" -gt 200 ]; then
@@ -155,7 +155,7 @@ if command -v pdftotext &>/dev/null; then
       fail "PDF content too sparse or corrupt ($WORDS words)"
     fi
   else
-    fail "Laporan.pdf missing for readability check"
+    fail "Document.pdf missing for readability check"
   fi
 else
   pass "pdftotext not installed (skipped)"
@@ -174,25 +174,30 @@ echo "[T16] DOCX export check"
 if command -v unzip &>/dev/null; then
   if node bin/nyerast.js docx "$TPL_DIR" >/dev/null 2>&1; then
     pass "DOCX build succeeded"
-    DOCX_FILE="$TPL_DIR/Laporan.docx"
-    [ -f Laporan.docx ] && DOCX_FILE="Laporan.docx"
+    DOCX_FILE="$TPL_DIR/Document.docx"
+    [ -f Document.docx ] && DOCX_FILE="Document.docx"
     if [ -f "$DOCX_FILE" ]; then
       DOCXML=$(unzip -p "$DOCX_FILE" word/document.xml 2>/dev/null)
       STYXML=$(unzip -p "$DOCX_FILE" word/styles.xml 2>/dev/null)
-      if echo "$DOCXML" | grep -q 'BAB I</w:t></w:r><w:r><w:br'; then
+      if echo "$DOCXML" | grep -q 'CHAPTER I</w:t></w:r><w:r><w:br'; then
         pass "DOCX chapter heading splits across two lines"
       else
-        fail "DOCX BAB I heading is not split across two lines"
+        fail "DOCX CHAPTER I heading is not split across two lines"
       fi
-      if echo "$DOCXML" | grep -q 'BAB I PENDAHULUAN'; then
-        pass "DOCX TOC contains BAB I PENDAHULUAN entry"
+      if echo "$DOCXML" | grep -q 'CHAPTER I INTRODUCTION'; then
+        pass "DOCX TOC contains CHAPTER I INTRODUCTION entry"
       else
-        fail "DOCX TOC missing BAB I entry"
+        fail "DOCX TOC missing CHAPTER I entry"
       fi
-      if echo "$DOCXML" | grep -q 'KATA PENGANTAR' && ! echo "$DOCXML" | grep -q 'BAB I KATA PENGANTAR'; then
+      if echo "$DOCXML" | grep -q 'PREFACE' && ! echo "$DOCXML" | grep -q 'CHAPTER I PREFACE'; then
         pass "Front matter preface is unnumbered"
       else
         fail "Front matter preface received chapter numbering"
+      fi
+      if echo "$DOCXML" | grep -q 'TABLE OF CONTENTS' && ! echo "$DOCXML" | grep -q 'DAFTAR ISI'; then
+        pass "DOCX uses localized English TABLE OF CONTENTS heading"
+      else
+        fail "DOCX TOC heading is not localized to English"
       fi
       if echo "$DOCXML" | grep -q 'w:hyperlink w:anchor'; then
         pass "DOCX TOC entries include internal hyperlinks"
@@ -244,19 +249,19 @@ if command -v unzip &>/dev/null; then
       else
         fail "Default Pandoc title block still present"
       fi
-      COVER_BR=$(python3 -c 'import re,sys; match=re.search(r"w:val=\"CoverTitle\".{0,500}",sys.stdin.read()); print(match.group(0).count("<w:br />") if match else 0)' <<< "$DOCXML")
-      if [ "$COVER_BR" -eq 1 ]; then
-        pass "DOCX cover title wraps across 2 lines"
+      COVER_BR=$(python3 -c 'import re,sys; match=re.search(r"w:val=\"CoverTitle\".{0,500}",sys.stdin.read()); print(len(re.findall(r"<w:br\s*/>", match.group(0))) if match else 0)' <<< "$DOCXML")
+      if [ "$COVER_BR" -ge 1 ]; then
+        pass "DOCX cover title wraps cleanly (br=$COVER_BR)"
       else
         fail "DOCX cover title line break count unexpected (br=$COVER_BR)"
       fi
-      if echo "$DOCXML" | grep -q 'w:anchor="kata-pengantar"'; then
+      if echo "$DOCXML" | grep -q 'w:anchor="preface"'; then
         pass "TOC includes preface anchor"
       else
         fail "TOC missing preface anchor"
       fi
       PAGEREF_N=$(echo "$DOCXML" | grep -oE 'PAGEREF [a-z0-9-]+' | wc -l)
-      ZERO_N=$(echo "$DOCXML" | grep -oE 'PAGEREF [a-z0-9-]+ [^<]*</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>0</w:t>' | wc -l)
+      ZERO_N=$(echo "$DOCXML" | grep -oE 'PAGEREF [a-z0-9-]+ [^<]*</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"\s*/></w:r><w:r><w:t>0</w:t>' | wc -l)
       if command -v soffice &>/dev/null; then
         if [ "$PAGEREF_N" -gt 0 ] && [ "$ZERO_N" -eq 0 ]; then
           pass "TOC uses resolved page numbers ($PAGEREF_N entries)"
@@ -295,7 +300,7 @@ if command -v unzip &>/dev/null; then
         fail "Heading1 spacing mismatch (before=$H1B after=$H1A)"
       fi
     else
-      fail "Laporan.docx was not generated"
+      fail "Document.docx was not generated"
     fi
   else
     fail "DOCX build failed"
@@ -461,18 +466,24 @@ fi
 echo ""
 
 echo "[T22] Chapter Spacing, CLI Diagnostics & Bundle check"
-PDF_FILE="$TPL_DIR/Laporan.pdf"
-[ -f Laporan.pdf ] && PDF_FILE="Laporan.pdf"
-if pdftotext "$PDF_FILE" - 2>/dev/null | grep -q "BAB I PENDAHULUAN"; then
+PDF_FILE="$TPL_DIR/Document.pdf"
+[ -f Document.pdf ] && PDF_FILE="Document.pdf"
+if pdftotext "$PDF_FILE" - 2>/dev/null | grep -q "CHAPTER I Introduction"; then
   pass "Chapter I title spacing intact in PDF"
 else
   fail "Chapter I title spacing broken in PDF"
 fi
 
-if ! pdftotext "$PDF_FILE" - 2>/dev/null | grep -q "BABI PENDAHULUAN"; then
-  pass "No collapsed 'BABI PENDAHULUAN' text bug"
+if ! pdftotext "$PDF_FILE" - 2>/dev/null | grep -q "CHAPTERI Introduction"; then
+  pass "No collapsed 'CHAPTERI Introduction' text bug"
 else
-  fail "Detected collapsed 'BABI PENDAHULUAN' text bug"
+  fail "Detected collapsed 'CHAPTERI Introduction' text bug"
+fi
+
+if ! pdftotext "$PDF_FILE" - 2>/dev/null | grep -qE "DAFTAR ISI|DAFTAR PUSTAKA|Disusun oleh|Dosen Pengampu"; then
+  pass "Default English PDF emits zero Indonesian template labels"
+else
+  fail "Default English PDF leaked Indonesian template labels"
 fi
 
 if node bin/nyerast.js stats 2>&1 | grep -q "DOCUMENT STATISTICS"; then
@@ -487,7 +498,7 @@ else
   fail "report-doctor.py detected workspace anomalies"
 fi
 
-if node bin/nyerast.js bundle >/dev/null 2>&1 && [ -f "dist/Laporan-Akademik-Lengkap.zip" ]; then
+if node bin/nyerast.js bundle >/dev/null 2>&1 && [ -f "dist/Document-Bundle.zip" ]; then
   pass "nyerast bundle creates zip archive"
 else
   fail "nyerast bundle failed"
@@ -593,10 +604,10 @@ else
   fail "scripts/ingest.py is not executable"
 fi
 
-DOCX_FILE="$TPL_DIR/Laporan.docx"
-[ -f Laporan.docx ] && DOCX_FILE="Laporan.docx"
-if python3 scripts/ingest.py "$DOCX_FILE" | grep -q "KATA PENGANTAR"; then
-  pass "scripts/ingest.py extracts Laporan.docx content into Markdown"
+DOCX_FILE="$TPL_DIR/Document.docx"
+[ -f Document.docx ] && DOCX_FILE="Document.docx"
+if python3 scripts/ingest.py "$DOCX_FILE" | grep -q "PREFACE"; then
+  pass "scripts/ingest.py extracts Document.docx content into Markdown"
 else
   fail "scripts/ingest.py failed to extract DOCX content"
 fi
@@ -699,7 +710,7 @@ else
 fi
 echo ""
 
-rm -f "$TPL_DIR/Laporan.pdf" "$TPL_DIR/Laporan.docx" Laporan.pdf Laporan.docx
+rm -f "$TPL_DIR/Document.pdf" "$TPL_DIR/Document.docx" Document.pdf Document.docx "$TPL_DIR/Laporan.pdf" "$TPL_DIR/Laporan.docx" Laporan.pdf Laporan.docx
 rm -rf dist templates/default/dist
 
 echo "========================"

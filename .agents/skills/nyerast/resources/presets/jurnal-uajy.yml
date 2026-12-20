@@ -1,6 +1,7 @@
 preset_id: "jurnal-uajy"
 name: "Jurnal Buana Informatika (UAJY)"
 description: "Preset awal artikel JBI; gunakan template dan author guidelines terbaru dari jurnal untuk pengiriman."
+lang: "id"
 doc_type: "journal"
 margin_top: 3cm
 margin_bottom: 3cm

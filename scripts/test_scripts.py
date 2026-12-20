@@ -97,14 +97,52 @@ class TestValidatePreset(unittest.TestCase):
             if f.endswith(".yml"):
                 path = os.path.join(presets_dir, f)
                 errors = validate_preset.validate_preset_file(path)
-                self.assertEqual(errors, [], f"Preset {f} gagal validasi: {errors}")
+                self.assertEqual(errors, [], f"Preset {f} failed validation: {errors}")
+
+    def test_validate_preset_lang_field(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            good_path = os.path.join(tmpdir, "demo-en.yml")
+            with open(good_path, "w", encoding="utf-8") as f:
+                f.write(
+                    'preset_id: "demo-en"\nname: "Demo"\nlang: "en"\n'
+                    'margin_top: 2cm\nmargin_bottom: 2cm\nmargin_left: 2cm\nmargin_right: 2cm\n'
+                    'font_family: "Libertinus Serif"\nfont_size: 12pt\nline_spacing: 0.75em\nfirst_line_indent: 1.25cm\n'
+                )
+            self.assertEqual(validate_preset.validate_preset_file(good_path), [])
+
+            bad_path = os.path.join(tmpdir, "demo-bad.yml")
+            with open(bad_path, "w", encoding="utf-8") as f:
+                f.write(
+                    'preset_id: "demo-bad"\nname: "Demo"\nlang: "xx"\n'
+                    'margin_top: 2cm\nmargin_bottom: 2cm\nmargin_left: 2cm\nmargin_right: 2cm\n'
+                    'font_family: "Libertinus Serif"\nfont_size: 12pt\nline_spacing: 0.75em\nfirst_line_indent: 1.25cm\n'
+                )
+            errors = validate_preset.validate_preset_file(bad_path)
+            self.assertTrue(any("lang" in e for e in errors), f"Expected lang validation error, got {errors}")
+
+            empty_path = os.path.join(tmpdir, "demo-empty.yml")
+            with open(empty_path, "w", encoding="utf-8") as f:
+                f.write(
+                    'preset_id: "demo-empty"\nname: "Demo"\nlang: ""\n'
+                    'margin_top: 2cm\nmargin_bottom: 2cm\nmargin_left: 2cm\nmargin_right: 2cm\n'
+                    'font_family: "Libertinus Serif"\nfont_size: 12pt\nline_spacing: 0.75em\nfirst_line_indent: 1.25cm\n'
+                )
+            empty_errors = validate_preset.validate_preset_file(empty_path)
+            self.assertTrue(any("lang" in e for e in empty_errors), f"Expected empty lang validation error, got {empty_errors}")
 
 
 class TestDocxPagenum(unittest.TestCase):
     def test_needle_of(self):
         self.assertEqual(docx_pagenum.needle_of("BAB I PENDAHULUAN"), "PENDAHULUAN")
-        self.assertEqual(docx_pagenum.needle_of("1.1 Latar Belakang"), "1.1 Latar Belakang")
+        self.assertEqual(docx_pagenum.needle_of("CHAPTER I INTRODUCTION"), "INTRODUCTION")
+        self.assertEqual(docx_pagenum.needle_of("CHAPTER 2 METHODOLOGY"), "METHODOLOGY")
+        self.assertEqual(docx_pagenum.needle_of("1.1 Background"), "1.1 Background")
         self.assertEqual(docx_pagenum.needle_of("KATA PENGANTAR"), "KATA PENGANTAR")
+        self.assertEqual(docx_pagenum.needle_of("PREFACE"), "PREFACE")
+
+    def test_find_toc_start_bilingual(self):
+        self.assertEqual(docx_pagenum.find_toc_start({1: ["COVER"], 2: ["TABLE OF CONTENTS", "ii"]}), 2)
+        self.assertEqual(docx_pagenum.find_toc_start({1: ["COVER"], 3: ["DAFTAR ISI", "ii"]}), 3)
 
     def test_find_page_exact_line_priority(self):
         pages = {
@@ -186,6 +224,72 @@ class TestFinalizeDocx(unittest.TestCase):
         self.assertIn('w:left="360"', res)
         self.assertIn('w:left="720"', res)
 
+    def test_no_regex_xml_mutation_in_finalize_docx(self):
+        with open(os.path.join(SCRIPTS_DIR, "finalize-docx.py"), "r", encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("xml.etree.ElementTree", src)
+        self.assertNotIn("re.sub", src, "finalize-docx.py must not use re.sub for XML mutation")
+
+    def test_classify_english_headings(self):
+        self.assertEqual(finalize_docx.classify("APPROVAL SHEET"), "cover")
+        self.assertEqual(finalize_docx.classify("PREFACE"), "cover")
+        self.assertEqual(finalize_docx.classify("ABSTRACT"), "cover")
+        self.assertEqual(finalize_docx.classify("TABLE OF CONTENTS"), "cover")
+        self.assertEqual(finalize_docx.classify("LIST OF FIGURES"), "cover")
+        self.assertEqual(finalize_docx.classify("CHAPTER I"), "roman")
+        self.assertEqual(finalize_docx.classify("CHAPTER I INTRODUCTION"), "roman")
+        self.assertEqual(finalize_docx.classify("CHAPTER 1 INTRODUCTION"), "roman")
+        self.assertEqual(finalize_docx.classify("INTRODUCTION"), "roman")
+        self.assertEqual(finalize_docx.classify("CHAPTER II"), "decimal-start")
+        self.assertEqual(finalize_docx.classify("CHAPTER 2 LITERATURE REVIEW"), "decimal-start")
+        self.assertEqual(finalize_docx.classify("METHODOLOGY"), "decimal-start")
+        self.assertEqual(finalize_docx.classify("CHAPTER III RESULTS"), "body")
+        self.assertEqual(finalize_docx.classify("REFERENCES"), "body")
+
+    def test_fix_toc_title_english(self):
+        raw = '<w:p><w:pPr><w:pStyle w:val="Heading1"/><w:outlineLvl w:val="-1"/></w:pPr><w:r><w:t>TABLE OF CONTENTS</w:t></w:r></w:p>'
+        fixed = finalize_docx.fix_toc_title(raw)
+        self.assertIn('w:val="TOCHeading"', fixed)
+        self.assertNotIn('w:val="Heading1"', fixed)
+
+    def test_full_ooxml_preserves_all_namespaces_and_mc_ignorable(self):
+        full_doc = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+            '<w:document '
+            'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+            'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+            'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+            'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" '
+            'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" '
+            'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" '
+            'xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" '
+            'xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" '
+            'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" '
+            'mc:Ignorable="w14 w15 wp14">'
+            '<w:body>'
+            '<w:p><w:r><w:drawing><wp:inline><a:graphic><a:graphicData><pic:pic/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>'
+            '<w:p><w:pPr><w:sectPr><w:footerReference w:type="default" r:id="rId1"/><w:pgSz w:w="11906"/><w:pgMar w:top="2268" w:right="1701" w:bottom="1701" w:left="2268"/></w:sectPr></w:pPr></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>PREFACE</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:sectPr><w:footerReference w:type="default" r:id="rId1"/><w:pgMar w:top="1134" w:right="1417" w:bottom="1701" w:left="1417"/></w:sectPr></w:pPr></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>CHAPTER I INTRODUCTION</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:sectPr><w:footerReference w:type="default" r:id="rId1"/></w:sectPr></w:pPr></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>CHAPTER II LITERATURE REVIEW</w:t></w:r></w:p>'
+            '</w:body></w:document>'
+        )
+        out, changed = finalize_docx.process(full_doc)
+        self.assertEqual(changed, 3)
+        self.assertNotIn("ns0:", out)
+        self.assertNotIn("ns1:", out)
+        for prefix in ("w", "r", "wp", "a", "pic", "mc", "w14", "w15", "wp14", "m"):
+            self.assertIn(f"xmlns:{prefix}=", out, f"Root xmlns:{prefix} declaration was dropped")
+        self.assertIn('mc:Ignorable="w14 w15 wp14"', out)
+        self.assertIn("<wp:inline>", out)
+        self.assertIn("<pic:pic", out)
+        self.assertIn('w:fmt="lowerRoman"', out)
+        self.assertIn('w:fmt="decimal"', out)
+        self.assertEqual(out.count('w:top="2268"'), 2)
+
 
 report_stats = __import__("report-stats")
 
@@ -239,10 +343,9 @@ class TestFrontMatterOptIn(unittest.TestCase):
             content = f.read()
         self.assertNotIn("\nabstract_id: |", content, "abstract_id should not be active by default in metadata.yml")
         self.assertNotIn("\nabstract_en: |", content, "abstract_en should not be active by default in metadata.yml")
-        has_dg = "daftar_gambar: false" in content
-        has_dt = "daftar_tabel: false" in content
-        self.assertTrue(has_dg, "metadata.yml must explicitly specify daftar_gambar: false by default")
-        self.assertTrue(has_dt, "metadata.yml must explicitly specify daftar_tabel: false by default")
+        self.assertIn('lang: "en"', content, "metadata.yml must default to lang: \"en\"")
+        self.assertIn("list_of_figures: false", content, "metadata.yml must explicitly specify list_of_figures: false by default")
+        self.assertIn("list_of_tables: false", content, "metadata.yml must explicitly specify list_of_tables: false by default")
 
     def test_cover_md_gated_outlines(self):
         root = get_project_root()
@@ -252,11 +355,14 @@ class TestFrontMatterOptIn(unittest.TestCase):
         with open(cover_path, "r", encoding="utf-8") as f:
             content = f.read()
         self.assertNotIn("let imgs = query(figure.where(kind: image))\n  if imgs.len() > 0", content,
-                         "cover.md must not unconditionally emit DAFTAR GAMBAR outline")
+                         "cover.md must not unconditionally emit List of Figures outline")
         self.assertNotIn("let tbls = query(figure.where(kind: table))\n  if tbls.len() > 0", content,
-                         "cover.md must not unconditionally emit DAFTAR TABEL outline")
-        self.assertIn("opt-daftar-gambar", content, "cover.md must gate DAFTAR GAMBAR with opt-daftar-gambar")
-        self.assertIn("opt-daftar-tabel", content, "cover.md must gate DAFTAR TABEL with opt-daftar-tabel")
+                         "cover.md must not unconditionally emit List of Tables outline")
+        self.assertIn("opt-list-of-figures", content, "cover.md must gate List of Figures with opt-list-of-figures")
+        self.assertIn("opt-list-of-tables", content, "cover.md must gate List of Tables with opt-list-of-tables")
+        self.assertIn("#toc-title", content, "cover.md must use localized #toc-title")
+        self.assertIn("#lof-title", content, "cover.md must use localized #lof-title")
+        self.assertIn("#lot-title", content, "cover.md must use localized #lot-title")
 
     def test_lua_meta_bool_coercion(self):
         """Verify docx.lua handles YAML boolean scalars and string equivalents safely."""
@@ -534,8 +640,8 @@ class TestAuditRegressionFixes(unittest.TestCase):
         )
         new_xml, changed = finalize_docx.process(sample_xml)
         self.assertEqual(changed, 3)
-        self.assertIn('<w:pgNumType w:fmt="lowerRoman" w:start="1"/>', new_xml)
-        self.assertIn('<w:pgNumType w:fmt="decimal" w:start="1"/>', new_xml)
+        self.assertRegex(new_xml, r'<w:pgNumType w:fmt="lowerRoman" w:start="1"\s*/>')
+        self.assertRegex(new_xml, r'<w:pgNumType w:fmt="decimal" w:start="1"\s*/>')
 
     def test_doctor_ignores_remote_images_and_fenced_code_anomalies(self):
         with tempfile.TemporaryDirectory() as tmpdir:

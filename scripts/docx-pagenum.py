@@ -57,7 +57,7 @@ def footer_of(lines):
 def find_toc_start(pages):
     for p, lines in sorted(pages.items()):
         for l in lines:
-            if l == "DAFTAR ISI":
+            if l in ("DAFTAR ISI", "TABLE OF CONTENTS"):
                 return p
     return None
 
@@ -100,7 +100,7 @@ def parse_entries(doc):
 
 
 def needle_of(entry_text):
-    if entry_text.startswith("BAB "):
+    if entry_text.startswith("BAB ") or entry_text.startswith("CHAPTER "):
         parts = entry_text.split(" ", 2)
         return parts[2] if len(parts) == 3 else parts[1]
     return entry_text
@@ -162,7 +162,17 @@ def main():
     entries = parse_entries(doc)
     injected = 0
     for para, pid, text in entries:
-        if pid in ("kata-pengantar", "lembar-pengesahan", "abstrak", "abstract"):
+        if pid in (
+            "kata-pengantar",
+            "lembar-pengesahan",
+            "abstrak",
+            "abstract",
+            "preface",
+            "approval-sheet",
+            "foreword",
+            "acknowledgements",
+            "acknowledgments",
+        ):
             page = find_page(pages, text, 1, toc_start - 1)
         else:
             page = find_page(pages, needle_of(text), first_dec, max(pages))
@@ -174,7 +184,7 @@ def main():
             print(f"[warn] docx-pagenum: invalid footer on page {page}: {value!r}")
             continue
         new_para = re.sub(
-            r'(<w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t[^>]*>)[^<]*(</w:t>)',
+            r'(<w:fldChar w:fldCharType="separate"\s*/></w:r><w:r><w:t[^>]*>)[^<]*(</w:t>)',
             r"\g<1>" + value + r"\g<2>",
             para,
             count=1,

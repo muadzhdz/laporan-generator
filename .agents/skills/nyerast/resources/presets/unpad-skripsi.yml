@@ -3,6 +3,7 @@
 preset_id: "unpad-skripsi"
 name: "UNIVERSITAS PADJADJARAN"
 description: "Preset awal hasil pemindaian dokumen Unpad; periksa prodi, edisi, dan seluruh nilai format sebelum digunakan."
+lang: "id"
 
 # 1. Geometri & Margin Halaman
 margin_top: 4cm

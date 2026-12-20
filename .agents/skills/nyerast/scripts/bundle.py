@@ -8,6 +8,9 @@ import subprocess
 import sys
 import zipfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from output_name import resolve_output_name
+
 GREEN = "\033[0;32m"
 BLUE = "\033[0;34m"
 CYAN = "\033[0;36m"
@@ -30,7 +33,15 @@ def main():
         elif os.path.isfile(os.path.join(pkg_root, "metadata.yml")):
             target_dir = pkg_root
 
+    try:
+        output_name = resolve_output_name(target_dir)
+    except ValueError as err:
+        print(f"[ERROR] {err}", file=sys.stderr)
+        return 1
+
     os.chdir(target_dir)
+    pdf_name = f"{output_name}.pdf"
+    docx_name = f"{output_name}.docx"
 
     print(f"{CYAN}{BOLD}")
     print("  ========================================================")
@@ -38,7 +49,7 @@ def main():
     print("  ========================================================")
     print(f"{NC}")
 
-    if not os.path.isfile("Laporan.pdf") or not os.path.isfile("Laporan.docx"):
+    if not os.path.isfile(pdf_name) or not os.path.isfile(docx_name):
         print(f"  {BLUE}[1/3] Building PDF and DOCX deliverables...{NC}")
         cli_entry = os.path.join(pkg_root, "bin", "nyerast.js")
         node_bin = shutil.which("node")
@@ -54,7 +65,7 @@ def main():
             print("Failed to compile document deliverables for bundling.")
             return 1
     else:
-        print(f"  {GREEN}[OK]{NC} Laporan.pdf and Laporan.docx are ready for packaging.")
+        print(f"  {GREEN}[OK]{NC} {pdf_name} and {docx_name} are ready for packaging.")
 
     out_dirs = [os.path.join(target_dir, "dist")]
     if orig_cwd != target_dir:
@@ -62,21 +73,22 @@ def main():
 
     for od in out_dirs:
         os.makedirs(od, exist_ok=True)
-    zip_path = os.path.join(out_dirs[0], "Laporan-Akademik-Lengkap.zip")
+    archive_name = f"{output_name}-Bundle.zip"
+    zip_path = os.path.join(out_dirs[0], archive_name)
 
     files_to_pack = [
-        "Laporan.pdf",
-        "Laporan.docx",
+        pdf_name,
+        docx_name,
         "metadata.yml",
         "references.bib",
         "cover.md",
     ]
 
-    for f in glob.glob("chapters/*.md"):
+    for f in sorted(glob.glob("chapters/*.md")):
         files_to_pack.append(f)
 
     if os.path.isdir("gambar"):
-        for f in glob.glob("gambar/**/*", recursive=True):
+        for f in sorted(glob.glob("gambar/**/*", recursive=True)):
             if os.path.isfile(f):
                 files_to_pack.append(f)
 
@@ -89,7 +101,7 @@ def main():
                 print(f"    + {f:<30} ({sz:.1f} KB)")
 
     for od in out_dirs[1:]:
-        shutil.copy2(zip_path, os.path.join(od, "Laporan-Akademik-Lengkap.zip"))
+        shutil.copy2(zip_path, os.path.join(od, archive_name))
 
     total_sz = os.path.getsize(zip_path) / 1024
     print("")

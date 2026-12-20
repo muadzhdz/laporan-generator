@@ -2,6 +2,7 @@
 preset_id: "ui-skripsi"
 name: "Universitas Indonesia (UI)"
 description: "Preset awal untuk format tugas akhir UI; periksa kecocokan dengan pedoman UI terbaru dan aturan fakultas/prodi."
+lang: "id"
 
 # Margin halaman pada konfigurasi preset ini
 margin_top: 3cm
