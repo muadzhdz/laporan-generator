@@ -18,6 +18,7 @@ Options:
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -33,12 +34,11 @@ def extract_text_from_pdf(pdf_path):
         with open(pdf_path, "r", encoding="utf-8", errors="ignore") as f:
             return f.read()
 
-    # Cek pdftotext
-    if subprocess.run(["which", "pdftotext"], capture_output=True).returncode == 0:
+    pdftotext_bin = shutil.which("pdftotext")
+    if pdftotext_bin:
         try:
-            # Ambil maksimal 40 halaman pertama (bab pedoman format biasanya di bagian awal)
             res = subprocess.run(
-                ["pdftotext", "-f", "1", "-l", "40", "-layout", pdf_path, "-"],
+                [pdftotext_bin, "-f", "1", "-l", "40", "-layout", pdf_path, "-"],
                 capture_output=True,
                 text=True,
                 check=True,

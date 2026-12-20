@@ -1,5 +1,5 @@
 ---
-title: "RANCANG BANGUN SISTEM MONITORING DAN OTOMASI SISTEM AKADEMIK BERBASIS ARSITEKTUR MIKROSERVIS"
+title: "OTOMATISASI PENYUSUNAN DOKUMEN AKADEMIK MENGGUNAKAN PANDOC, TYPST, DAN OPENXML"
 subtitle: "SKRIPSI"
 author:
   - name: "Ahmad Dahlan"
@@ -29,9 +29,9 @@ approval:
     nip: "196803031992031003"
     role: "Dekan Fakultas Ilmu Komputer"
 abstract_id: |
-  Penelitian ini merancang arsitektur sistem monitoring akademik terdistribusi berbasis mikroservis. Implementasi dievaluasi menggunakan metrik latensi p95 dan ketersediaan layanan tinggi.
-keywords_id: ["Mikroservis", "Monitoring", "Sistem Akademik"]
+  Penelitian ini merancang pipeline otomatisasi penyusunan dokumen akademik berbasis Markdown dengan kompilasi ganda ke PDF melalui Pandoc dan Typst serta ke Microsoft Word (DOCX) melalui filter Lua dan pascapemrosesan OpenXML. Arsitektur ini mengintegrasikan preset tata letak kampus deklaratif, penomoran halaman dua tingkat, dan pengujian otomatis lintas platform.
+keywords_id: ["Markdown", "Pandoc", "Typst", "OpenXML", "Dokumen Akademik"]
 abstract_en: |
-  This research designs a distributed academic monitoring system based on microservices. The implementation is evaluated using p95 latency and high availability metrics.
-keywords_en: ["Microservices", "Monitoring", "Academic System"]
+  This study designs an automated academic document authoring pipeline from Markdown with dual compilation to PDF via Pandoc and Typst and to Microsoft Word (DOCX) via Lua filters and OpenXML post-processing. The architecture integrates declarative university presets, dual-tier page numbering, and automated cross-platform verification.
+keywords_en: ["Markdown", "Pandoc", "Typst", "OpenXML", "Academic Document"]
 ...

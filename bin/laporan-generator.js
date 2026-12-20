@@ -3,6 +3,7 @@
 
 const path = require('path');
 const { spawnSync } = require('child_process');
+const PKG_VERSION = require('../package.json').version;
 
 const args = process.argv.slice(2);
 const command = args[0] || 'help';
@@ -34,7 +35,7 @@ function showHelp() {
                LAPORAN GENERATOR CLI (Multi-Host AI Engine)             
        Otomatisasi Dokumen Akademik & Skripsi (Typst + OpenXML DOCX)    
   ======================================================================
-  Versi: 4.0.2
+  Versi: ${PKG_VERSION}
 
   PENGGUNAAN:
     laporan <perintah> [opsi]
@@ -263,8 +264,7 @@ switch (command) {
   case '--version':
   case '-v':
   case 'version': {
-    const pkg = require('../package.json');
-    console.log(pkg.version);
+    console.log(PKG_VERSION);
     break;
   }
   case 'help':

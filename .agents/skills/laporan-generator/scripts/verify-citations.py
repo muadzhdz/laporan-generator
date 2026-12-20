@@ -9,7 +9,26 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-USER_AGENT = "LaporanGenerator/4.0.2 (https://github.com/muadzhdz/laporan-generator; mailto:contact@muadz.dev)"
+def resolve_version():
+    current = os.path.dirname(os.path.abspath(__file__))
+    for _ in range(7):
+        pkg_path = os.path.join(current, "package.json")
+        if os.path.isfile(pkg_path):
+            try:
+                with open(pkg_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                if data.get("name") == "laporan-generator" and data.get("version"):
+                    return data["version"]
+            except Exception:
+                pass
+        parent = os.path.dirname(current)
+        if parent == current:
+            break
+        current = parent
+    return "4.0.3"
+
+
+USER_AGENT = f"LaporanGenerator/{resolve_version()} (https://github.com/muadzhdz/laporan-generator; mailto:contact@muadz.dev)"
 
 def load_cache(cache_path):
     if os.path.isfile(cache_path):
@@ -161,6 +180,7 @@ def main():
 
     verified_count = 0
     failed_count = 0
+    unverified_count = 0
     non_doi_count = 0
     results = []
 
@@ -180,10 +200,22 @@ def main():
         if args.offline:
             cleaned = clean_doi(doi)
             cached = cache.get(cleaned)
-            if cached and cached.get("valid"):
+            if cached and cached.get("valid") is True:
                 verified_count += 1
                 results.append({"key": entry["key"], "doi": doi, "has_doi": True, "valid": True, "cached": True})
+            elif cached and cached.get("valid") is False:
+                failed_count += 1
+                results.append({
+                    "key": entry["key"],
+                    "doi": doi,
+                    "has_doi": True,
+                    "valid": False,
+                    "cached": True,
+                    "status_code": cached.get("status_code"),
+                    "error": cached.get("error", "Cached invalid DOI"),
+                })
             else:
+                unverified_count += 1
                 results.append({"key": entry["key"], "doi": doi, "has_doi": True, "valid": None, "note": "Offline unverified"})
             continue
         check = check_doi_crossref(doi, cache)
@@ -210,14 +242,17 @@ def main():
 
     save_cache(args.cache, cache)
 
+    overall_status = "DEGRADED" if failed_count > 0 else ("INCOMPLETE" if unverified_count > 0 else "HEALTHY")
+
     if args.json:
         payload = {
             "bib_path": bib_path,
             "total_entries": len(entries),
             "verified_dois": verified_count,
             "failed_dois": failed_count,
+            "unverified_dois": unverified_count,
             "non_doi_entries": non_doi_count,
-            "status": "HEALTHY" if failed_count == 0 else "DEGRADED",
+            "status": overall_status,
             "results": results,
         }
         print(json.dumps(payload, indent=2))
@@ -227,21 +262,25 @@ def main():
     print("           LAPORAN GENERATOR - CITATION DOI VERIFIER")
     print("=" * 70)
     print(f"Berkas BibTeX: {os.path.relpath(bib_path)}")
-    print(f"Total Entri  : {len(entries)} (DOI: {verified_count + failed_count}, Non-DOI: {non_doi_count})")
+    print(f"Total Entri  : {len(entries)} (DOI: {verified_count + failed_count + unverified_count}, Non-DOI: {non_doi_count})")
     print("-" * 70)
     for r in results:
         k = r["key"]
         if not r.get("has_doi"):
             print(f"[~] {k:24} | PRIMARY DOC (Non-DOI: Buku / Regulasi / Prosiding)")
-        elif r.get("valid"):
+        elif r.get("valid") is True:
             print(f"[+] {k:24} | VERIFIED HTTP 200 OK | DOI: {r.get('doi')}")
+        elif r.get("valid") is None:
+            print(f"[?] {k:24} | UNVERIFIED (OFFLINE) | DOI: {r.get('doi')}")
         else:
             print(f"[-] {k:24} | INVALID / HALLUCINATED | {r.get('error')} | DOI: {r.get('doi')}")
     print("-" * 70)
-    if failed_count == 0:
-        print(f"HASIL: 100% SITASI DOI TERVERIFIKASI REAL ({verified_count} DOI lolos, 0 halusinasi)")
-    else:
+    if failed_count > 0:
         print(f"HASIL: PERINGATAN! Ditemukan {failed_count} DOI tidak valid / fiktif.")
+    elif unverified_count > 0:
+        print(f"HASIL: VERIFIKASI OFFLINE BELUM LENGKAP ({verified_count} terverifikasi, {unverified_count} belum ada di cache).")
+    else:
+        print(f"HASIL: 100% SITASI DOI TERVERIFIKASI REAL ({verified_count} DOI lolos, 0 halusinasi)")
     print("=" * 70)
     sys.exit(1 if failed_count > 0 else 0)
 
