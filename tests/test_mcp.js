@@ -348,15 +348,224 @@ async function runMcpTest() {
     method: "tools/call",
     params: {
       name: "laporan_verify_citations",
-      arguments: { bib_file: path.join(testProject, "references.bib"), offline: true }
+      arguments: { target_dir: testProject, bib_file: "references.bib", offline: true }
     }
   });
   const verifyRes = await waitForResponse(18);
   assert.ok(JSON.parse(verifyRes.result.content[0].text).total_entries >= 0);
-  console.log("  ✔ [OK] MCP init, PDF/DOCX build, import, audit, and offline citation verification");
+
+  const outsideBib = path.join(tempRoot, "outside.bib");
+  fs.writeFileSync(outsideBib, "@book{out2026,\n  title={Outside},\n  year={2026}\n}\n", "utf8");
+  send({
+    jsonrpc: "2.0",
+    id: 19,
+    method: "tools/call",
+    params: {
+      name: "laporan_verify_citations",
+      arguments: { target_dir: testProject, bib_file: outsideBib, offline: true }
+    }
+  });
+  const absBibRes = await waitForResponse(19);
+  assert.strictEqual(absBibRes.result.isError, true);
+  assert.match(absBibRes.result.content[0].text, /must stay inside the document directory/);
+
+  send({
+    jsonrpc: "2.0",
+    id: 20,
+    method: "tools/call",
+    params: {
+      name: "laporan_verify_citations",
+      arguments: { target_dir: testProject, bib_file: "../outside.bib", offline: true }
+    }
+  });
+  const relBibRes = await waitForResponse(20);
+  assert.strictEqual(relBibRes.result.isError, true);
+  assert.match(relBibRes.result.content[0].text, /must stay inside the document directory/);
+
+  const smithBib = "@article{smith2024,\n  title={Alpha},\n  author={Smith},\n  year={2024}\n}";
+  const smithABib = "@article{smith2024a,\n  title={Beta},\n  author={Smith},\n  year={2024}\n}";
+  const smithUpperBib = "@article{Smith2024,\n  title={Gamma},\n  author={Smith},\n  year={2024}\n}";
+  send({
+    jsonrpc: "2.0",
+    id: 21,
+    method: "tools/call",
+    params: { name: "laporan_citations", arguments: { action: "add_citation", target_dir: testProject, bibtex: smithBib } }
+  });
+  assert.strictEqual(JSON.parse((await waitForResponse(21)).result.content[0].text).status, "SUCCESS");
+
+  send({
+    jsonrpc: "2.0",
+    id: 22,
+    method: "tools/call",
+    params: { name: "laporan_citations", arguments: { action: "add_citation", target_dir: testProject, bibtex: smithABib } }
+  });
+  assert.strictEqual(JSON.parse((await waitForResponse(22)).result.content[0].text).status, "SUCCESS");
+
+  const bibBeforeDup = fs.readFileSync(path.join(testProject, "references.bib"), "utf8");
+  send({
+    jsonrpc: "2.0",
+    id: 23,
+    method: "tools/call",
+    params: { name: "laporan_citations", arguments: { action: "add_citation", target_dir: testProject, bibtex: smithUpperBib } }
+  });
+  const dupRes = await waitForResponse(23);
+  assert.strictEqual(dupRes.result.isError, undefined);
+  assert.strictEqual(JSON.parse(dupRes.result.content[0].text).status, "DUPLICATE");
+  assert.strictEqual(fs.readFileSync(path.join(testProject, "references.bib"), "utf8"), bibBeforeDup);
+
+  fs.appendFileSync(path.join(testProject, "chapters/bab1-pendahuluan.md"), "\nReferensi hilang [@missing_cite_key_403].\n", "utf8");
+  send({
+    jsonrpc: "2.0",
+    id: 24,
+    method: "tools/call",
+    params: { name: "laporan_doctor", arguments: { target_dir: testProject } }
+  });
+  const errDocRes = await waitForResponse(24);
+  assert.strictEqual(errDocRes.result.isError, undefined, JSON.stringify(errDocRes.result));
+  const errDocJson = JSON.parse(errDocRes.result.content[0].text);
+  assert.strictEqual(errDocJson.status, "ERROR");
+  assert.ok(errDocJson.errors_count >= 1);
+
+  const clicheMd = path.join(testProject, "chapters/bab1-pendahuluan.md");
+  fs.writeFileSync(
+    clicheMd,
+    "# Pendahuluan\n\n" +
+      "Selain itu, hal ini memainkan peran krusial secara komprehensif dalam era digital. " +
+      "Namun demikian, peran krusial tersebut tak terbantahkan secara signifikan dan menyeluruh. " +
+      "Oleh karena itu, lanskap sistem ini secara mendalam patut dicatat tidak dapat dipungkiri. " +
+      "Dengan demikian, titik balik penting ini selaras dengan peran krusial secara komprehensif.\n",
+    "utf8"
+  );
+  send({
+    jsonrpc: "2.0",
+    id: 25,
+    method: "tools/call",
+    params: { name: "laporan_audit", arguments: { target_dir: clicheMd, strict: true } }
+  });
+  const strictAuditRes = await waitForResponse(25);
+  assert.strictEqual(strictAuditRes.result.isError, undefined, JSON.stringify(strictAuditRes.result));
+  const strictAuditJson = JSON.parse(strictAuditRes.result.content[0].text);
+  assert.strictEqual(strictAuditJson.summary.passed_strict, false);
+
+  fs.mkdirSync(path.join(testProject, ".cache"), { recursive: true });
+  fs.writeFileSync(
+    path.join(testProject, ".cache/doi_cache.json"),
+    JSON.stringify({ "10.9999/broken": { valid: false, status_code: 404, error: "HTTP 404" } }),
+    "utf8"
+  );
+  fs.writeFileSync(
+    path.join(testProject, "bad.bib"),
+    "@article{bad2026,\n  title={Broken},\n  year={2026},\n  doi={10.9999/broken}\n}\n",
+    "utf8"
+  );
+  send({
+    jsonrpc: "2.0",
+    id: 26,
+    method: "tools/call",
+    params: { name: "laporan_verify_citations", arguments: { target_dir: testProject, bib_file: "bad.bib", offline: true } }
+  });
+  const degradedVerifyRes = await waitForResponse(26);
+  assert.strictEqual(degradedVerifyRes.result.isError, undefined, JSON.stringify(degradedVerifyRes.result));
+  const degradedVerifyJson = JSON.parse(degradedVerifyRes.result.content[0].text);
+  assert.strictEqual(degradedVerifyJson.status, "DEGRADED");
+  assert.strictEqual(degradedVerifyJson.failed_dois, 1);
+
+  const mcpMod = require("../lib/mcp");
+  const pkg = require("../package.json");
+  assert.strictEqual(mcpMod.VERSION, pkg.version);
+  assert.ok(!mcpMod.USER_AGENT.includes("support@example.com"));
+  assert.ok(mcpMod.USER_AGENT.includes("contact@muadz.dev"));
+  console.log("  ✔ [OK] MCP init, PDF/DOCX build, import, audit, boundary, dedupe, and diagnostic JSON");
+
+  runHostSyncUninstallTests();
 
   proc.kill();
   console.log("\nAll MCP integration tests PASSED successfully!");
+}
+
+function runHostSyncUninstallTests() {
+  const syncHosts = require("../lib/sync-hosts");
+  const uninstall = require("../lib/uninstall");
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), "laporan-hosts-test-"));
+  const fakeCwd = fs.mkdtempSync(path.join(os.tmpdir(), "laporan-cwd-test-"));
+  try {
+    syncHosts.run([], { homeDir: fakeHome, cwd: fakeCwd, skipInternalSync: true });
+    assert.strictEqual(fs.existsSync(path.join(fakeHome, ".claude.json")), false);
+    assert.strictEqual(fs.existsSync(path.join(fakeHome, ".kiro")), false);
+    assert.strictEqual(fs.existsSync(path.join(fakeHome, ".grok")), false);
+    assert.strictEqual(fs.existsSync(path.join(fakeHome, ".config/opencode/opencode.jsonc")), false);
+
+    const opencodeDir = path.join(fakeHome, ".config/opencode");
+    fs.mkdirSync(opencodeDir, { recursive: true });
+    const opencodePath = path.join(opencodeDir, "opencode.jsonc");
+    fs.writeFileSync(
+      opencodePath,
+      "{\n  // user comment\n  \"mcpServers\": {\n    \"other\": { \"command\": \"other-mcp\", },\n  },\n}\n",
+      "utf8"
+    );
+    const npxFakeRoot = path.join(fakeHome, ".npm", "_npx", "abc123", "node_modules", "laporan-generator");
+    fs.mkdirSync(path.join(npxFakeRoot, ".agents/skills/laporan-generator"), { recursive: true });
+    fs.writeFileSync(path.join(npxFakeRoot, ".agents/skills/laporan-generator/SKILL.md"), "# Skill\n", "utf8");
+
+    syncHosts.run([], { homeDir: fakeHome, cwd: fakeCwd, packageRoot: npxFakeRoot, skipInternalSync: true });
+    const syncedOpenCode = uninstall.parseJsonc(fs.readFileSync(opencodePath, "utf8"));
+    assert.deepStrictEqual(syncedOpenCode.mcpServers.laporan, {
+      command: "npx",
+      args: ["-y", "laporan-generator", "mcp"]
+    });
+    assert.deepStrictEqual(syncedOpenCode.mcpServers.other, { command: "other-mcp" });
+    assert.strictEqual(fs.existsSync(path.join(fakeHome, ".claude.json")), false);
+
+    syncHosts.run(["--hosts", "kiro"], { homeDir: fakeHome, cwd: fakeCwd, packageRoot: npxFakeRoot, skipInternalSync: true });
+    assert.strictEqual(fs.existsSync(path.join(fakeHome, ".kiro/agents/laporan-generator.json")), true);
+
+    uninstall.run([], { homeDir: fakeHome });
+    const cleanedOpenCode = uninstall.parseJsonc(fs.readFileSync(opencodePath, "utf8"));
+    assert.strictEqual(cleanedOpenCode.mcpServers.laporan, undefined);
+    assert.deepStrictEqual(cleanedOpenCode.mcpServers.other, { command: "other-mcp" });
+
+    const parsedLiteralJsonc = uninstall.parseJsonc('{\n  // c\n  "a": "{x,}",\n  "b": "[1, ]",\n}');
+    assert.deepStrictEqual(parsedLiteralJsonc, { a: "{x,}", b: "[1, ]" });
+
+    const claudeOnlyHome = fs.mkdtempSync(path.join(os.tmpdir(), "laporan-claude-only-"));
+    try {
+      fs.mkdirSync(path.join(claudeOnlyHome, ".claude"), { recursive: true });
+      syncHosts.run([], { homeDir: claudeOnlyHome, cwd: fakeCwd, packageRoot: npxFakeRoot, skipInternalSync: true });
+      assert.strictEqual(fs.existsSync(path.join(claudeOnlyHome, ".claude.json")), true);
+      assert.strictEqual(fs.existsSync(path.join(claudeOnlyHome, ".config/Claude/claude_desktop_config.json")), false);
+    } finally {
+      fs.rmSync(claudeOnlyHome, { recursive: true, force: true });
+    }
+
+    const claudeDesktopOnlyHome = fs.mkdtempSync(path.join(os.tmpdir(), "laporan-claude-desktop-"));
+    try {
+      fs.mkdirSync(path.join(claudeDesktopOnlyHome, ".config/Claude"), { recursive: true });
+      syncHosts.run([], { homeDir: claudeDesktopOnlyHome, cwd: fakeCwd, packageRoot: npxFakeRoot, skipInternalSync: true });
+      assert.strictEqual(fs.existsSync(path.join(claudeDesktopOnlyHome, ".config/Claude/claude_desktop_config.json")), true);
+      assert.strictEqual(fs.existsSync(path.join(claudeDesktopOnlyHome, ".claude")), false);
+      assert.strictEqual(fs.existsSync(path.join(claudeDesktopOnlyHome, ".claude.json")), false);
+    } finally {
+      fs.rmSync(claudeDesktopOnlyHome, { recursive: true, force: true });
+    }
+
+    const setup = require("../lib/setup");
+    const dockerArgs = setup.buildDockerArgs("/tmp/doc");
+    assert.deepStrictEqual(dockerArgs, [
+      "run",
+      "--rm",
+      "-v",
+      "/tmp/doc:/workspace",
+      "muadzhdz/laporan-generator",
+      "sh",
+      "-c",
+      "typst --version && pandoc --version && python3 --version && node --version"
+    ]);
+    assert.strictEqual(dockerArgs.includes("./laporan"), false);
+    console.log("  ✔ [OK] sync-hosts host detection, _npx fallback, uninstall OpenCode MCP cleanup, and setup --docker args");
+  } finally {
+    fs.rmSync(fakeHome, { recursive: true, force: true });
+    fs.rmSync(fakeCwd, { recursive: true, force: true });
+  }
 }
 
 runMcpTest().catch((err) => {

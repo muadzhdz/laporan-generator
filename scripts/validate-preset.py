@@ -150,7 +150,10 @@ def main():
     failed = 0
 
     for f in target_files:
-        rel_path = os.path.relpath(f)
+        try:
+            rel_path = os.path.relpath(f)
+        except ValueError:
+            rel_path = f
         errors = validate_preset_file(f)
         if not errors:
             print(f"  [OK] {rel_path}")

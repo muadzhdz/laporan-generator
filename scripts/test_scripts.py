@@ -40,6 +40,25 @@ class TestScanPreset(unittest.TestCase):
         inst = scan_preset.detect_institution(sample, "ui.pdf")
         self.assertIn("UNIVERSITAS INDONESIA", inst)
 
+    def test_extract_text_from_pdf_uses_shutil_which(self):
+        with tempfile.NamedTemporaryFile("wb", suffix=".pdf", delete=False) as f:
+            f.write(b"%PDF-1.4\n(Hello World) Tj\n%%EOF")
+            pdf_path = f.name
+        try:
+            def fake_run(cmd, *args, **kwargs):
+                if cmd and cmd[0] == "which":
+                    raise AssertionError("scan-preset.py must not spawn Unix 'which'")
+                return subprocess.CompletedProcess(cmd, 0, stdout="Extracted PDF text", stderr="")
+
+            with mock.patch("shutil.which", return_value="/usr/bin/pdftotext") as mock_which, \
+                 mock.patch.object(scan_preset.subprocess, "run", side_effect=fake_run):
+                text = scan_preset.extract_text_from_pdf(pdf_path)
+            self.assertEqual(text, "Extracted PDF text")
+            mock_which.assert_called_once_with("pdftotext")
+        finally:
+            if os.path.exists(pdf_path):
+                os.remove(pdf_path)
+
 
 def get_presets_dir():
     for c in [
@@ -418,6 +437,67 @@ class TestVerifyCitations(unittest.TestCase):
             if os.path.exists(tmp_path):
                 os.remove(tmp_path)
 
+    def test_verify_citations_offline_statuses_and_messages(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bib_path = os.path.join(tmpdir, "refs.bib")
+            cache_path = os.path.join(tmpdir, "cache.json")
+
+            with open(bib_path, "w", encoding="utf-8") as f:
+                f.write(
+                    "@article{ok2024, title={Ok}, year={2024}, doi={10.1000/ok}}\n"
+                    "@article{uncached2024, title={Uncached}, year={2024}, doi={10.1000/uncached}}\n"
+                )
+            with open(cache_path, "w", encoding="utf-8") as f:
+                json.dump({"10.1000/ok": {"valid": True, "status_code": 200}}, f)
+
+            proc_json = subprocess.run(
+                [sys.executable, os.path.join(ROOT_DIR, "scripts/verify-citations.py"), "--bib", bib_path, "--offline", "--json", "--cache", cache_path],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc_json.returncode, 0)
+            data = json.loads(proc_json.stdout)
+            self.assertEqual(data["status"], "INCOMPLETE")
+            self.assertEqual(data["unverified_dois"], 1)
+            self.assertEqual(data["verified_dois"], 1)
+            self.assertEqual(data["failed_dois"], 0)
+
+            proc_cli = subprocess.run(
+                [sys.executable, os.path.join(ROOT_DIR, "scripts/verify-citations.py"), "--bib", bib_path, "--offline", "--cache", cache_path],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc_cli.returncode, 0, f"verify-citations CLI failed: {proc_cli.stderr}")
+            self.assertNotIn("INVALID / HALLUCINATED", proc_cli.stdout)
+            self.assertNotIn("100% SITASI DOI TERVERIFIKASI REAL", proc_cli.stdout)
+            self.assertIn("UNVERIFIED", proc_cli.stdout)
+
+            with open(cache_path, "w", encoding="utf-8") as f:
+                json.dump({
+                    "10.1000/ok": {"valid": True, "status_code": 200},
+                    "10.1000/uncached": {"valid": True, "status_code": 200},
+                }, f)
+            proc_healthy = subprocess.run(
+                [sys.executable, os.path.join(ROOT_DIR, "scripts/verify-citations.py"), "--bib", bib_path, "--offline", "--json", "--cache", cache_path],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc_healthy.returncode, 0)
+            self.assertEqual(json.loads(proc_healthy.stdout)["status"], "HEALTHY")
+
+            with open(cache_path, "w", encoding="utf-8") as f:
+                json.dump({"10.1000/ok": {"valid": False, "status_code": 404, "error": "HTTP 404"}}, f)
+            proc_degraded = subprocess.run(
+                [sys.executable, os.path.join(ROOT_DIR, "scripts/verify-citations.py"), "--bib", bib_path, "--offline", "--json", "--cache", cache_path],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc_degraded.returncode, 1)
+            degraded_data = json.loads(proc_degraded.stdout)
+            self.assertEqual(degraded_data["status"], "DEGRADED")
+            self.assertEqual(degraded_data["failed_dois"], 1)
+            self.assertEqual(degraded_data["unverified_dois"], 1)
+
 
 class TestAuditRegressionFixes(unittest.TestCase):
     def test_doctor_ignores_emails_and_fenced_code_citations(self):
@@ -470,6 +550,106 @@ class TestAuditRegressionFixes(unittest.TestCase):
             self.assertEqual(total_imgs, 1)
             self.assertEqual(broken_imgs, [])
             self.assertEqual(anomalies, [])
+
+    def test_report_stats_ignores_emails_fenced_code_and_counts_table_blocks(self):
+        report_stats = __import__("report-stats")
+        rows = "\n".join(f"| r{i} | v{i} |" for i in range(10))
+        sample_md = (
+            "# Bab 1\n\n"
+            "Hubungi mahasiswa@kampus.ac.id dan sitasi [@valid2024].\n\n"
+            "```python\n"
+            "@decorator_in_code\n"
+            "def f():\n"
+            "    return '| not | a table |'\n"
+            "```\n\n"
+            "~~~python\n"
+            "@tilde_decorator\n"
+            "~~~\n\n"
+            "<!-- @comment_citation -->\n\n"
+            "| Kolom A | Kolom B |\n"
+            "| --- | --- |\n"
+            f"{rows}\n\n"
+            "Paragraf pemisah.\n\n"
+            "| X | Y |\n"
+            "| --- | --- |\n"
+            "| 1 | 2 |\n"
+        )
+        with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
+            f.write(sample_md)
+            tmp_path = f.name
+        try:
+            st = report_stats.count_file_stats(tmp_path)
+            self.assertEqual(set(st["citations"]), {"valid2024"})
+            self.assertEqual(st["tables"], 2)
+        finally:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+
+
+class TestReleaseAndManifestAlignment(unittest.TestCase):
+    def test_versions_and_manifests_aligned(self):
+        with open(os.path.join(ROOT_DIR, "package.json"), "r", encoding="utf-8") as f:
+            pkg_ver = json.load(f)["version"]
+        with open(os.path.join(ROOT_DIR, ".claude-plugin", "plugin.json"), "r", encoding="utf-8") as f:
+            plugin_ver = json.load(f)["version"]
+        self.assertEqual(plugin_ver, pkg_ver)
+
+        proc = subprocess.run(
+            [sys.executable, os.path.join(ROOT_DIR, "scripts", "ingest.py"), "--help"],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn(pkg_ver, proc.stdout)
+
+        with open(os.path.join(ROOT_DIR, "Dockerfile"), "r", encoding="utf-8") as f:
+            dockerfile = f.read()
+        self.assertIn("nodejs", dockerfile)
+
+        import shutil
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, "package.json"), "w", encoding="utf-8") as f:
+                json.dump({"name": "unrelated-app", "version": "0.0.1"}, f)
+            sub = os.path.join(tmpdir, "nested")
+            os.makedirs(sub)
+            copied_ingest = os.path.join(sub, "ingest.py")
+            shutil.copy2(os.path.join(ROOT_DIR, "scripts", "ingest.py"), copied_ingest)
+            proc_copy = subprocess.run([sys.executable, copied_ingest, "--help"], capture_output=True, text=True)
+            self.assertEqual(proc_copy.returncode, 0)
+            self.assertIn(pkg_ver, proc_copy.stdout)
+            self.assertNotIn("0.0.1", proc_copy.stdout)
+
+    def test_examples_metadata_coherence_and_schema(self):
+        with open(os.path.join(ROOT_DIR, "docs", "metadata.schema.json"), "r", encoding="utf-8") as f:
+            schema = json.load(f)
+        required_keys = schema["required"]
+
+        skripsi_meta_path = os.path.join(ROOT_DIR, "examples", "01-Skripsi-Nasional", "metadata.yml")
+        with open(skripsi_meta_path, "r", encoding="utf-8") as f:
+            skripsi_raw = f.read()
+        for key in required_keys:
+            self.assertRegex(skripsi_raw, rf"(?m)^{key}:")
+        self.assertNotIn("MIKROSERVIS", skripsi_raw.upper())
+        self.assertIn("TYPST", skripsi_raw.upper())
+        self.assertIn("PANDOC", skripsi_raw.upper())
+
+        jurnal_meta_path = os.path.join(ROOT_DIR, "examples", "03-Jurnal-UAJY-IEEE", "metadata.yml")
+        with open(jurnal_meta_path, "r", encoding="utf-8") as f:
+            jurnal_raw = f.read()
+        self.assertNotIn("24903460014", jurnal_raw)
+        self.assertNotIn("muadz@students.uajy.ac.id", jurnal_raw)
+
+    def test_release_workflow_samples_and_action_v2(self):
+        wf_path = os.path.join(ROOT_DIR, ".github", "workflows", "release.yml")
+        with open(wf_path, "r", encoding="utf-8") as f:
+            wf = f.read()
+        self.assertIn("softprops/action-gh-release@v2", wf)
+        self.assertNotIn("softprops/action-gh-release@v1", wf)
+        self.assertNotIn("examples/Laporan-Akademik-Example.pdf", wf)
+        self.assertIn("sample-skripsi-", wf)
+        self.assertIn("sample-makalah-", wf)
+        self.assertIn("sample-jurnal-ieee-", wf)
+        self.assertIn("npm install -g laporan-generator", wf)
 
 
 if __name__ == "__main__":

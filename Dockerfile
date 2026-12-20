@@ -9,6 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     imagemagick \
     inotify-tools \
     make \
+    nodejs \
     python3 \
     poppler-utils \
     ca-certificates \

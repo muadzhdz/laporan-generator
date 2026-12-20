@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scripts/ingest.py - Universal Document Ingestion for Laporan Generator (v3.0.0)
+scripts/ingest.py - Universal Document Ingestion for Laporan Generator
 Converts incoming .docx, .pdf, .pptx, and .xlsx into clean Markdown chapters.
 
 Uses Microsoft MarkItDown when available, with a zero-dependency standard-library
@@ -9,9 +9,29 @@ fallback for .docx and plain text.
 
 import sys
 import os
+import json
 import argparse
 import zipfile
 import xml.etree.ElementTree as ET
+
+
+def resolve_version():
+    current = os.path.dirname(os.path.abspath(__file__))
+    for _ in range(7):
+        pkg_path = os.path.join(current, "package.json")
+        if os.path.isfile(pkg_path):
+            try:
+                with open(pkg_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                if data.get("name") == "laporan-generator" and data.get("version"):
+                    return data["version"]
+            except Exception:
+                pass
+        parent = os.path.dirname(current)
+        if parent == current:
+            break
+        current = parent
+    return "4.0.3"
 
 def extract_docx_fallback(file_path):
     """
@@ -91,7 +111,7 @@ def convert_document(file_path):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Convert DOCX, PDF, PPTX, or XLSX to Markdown for Laporan Generator (v4.0.2)"
+        description=f"Convert DOCX, PDF, PPTX, or XLSX to Markdown for Laporan Generator (v{resolve_version()})"
     )
     parser.add_argument("input_file", help="Path to input document (.docx, .pdf, .pptx, .xlsx, .txt)")
     parser.add_argument("-o", "--output", help="Output Markdown file path (prints to stdout if omitted)")

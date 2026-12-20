@@ -103,12 +103,18 @@ jobs:
       - name: Run Test Suite
         run: ./test.sh
 
-      - name: Build Report Documents
+      - name: Build Release Sample Documents
         run: |
-          ./build.sh templates/default
-          ./build-docx.sh templates/default
-          cp templates/default/Laporan.pdf .
-          cp templates/default/Laporan.docx .
+          TAG_NAME=${GITHUB_REF#refs/tags/}
+          mkdir -p release-assets
+          ./build.sh examples/01-Skripsi-Nasional
+          ./build-docx.sh examples/01-Skripsi-Nasional
+          cp examples/01-Skripsi-Nasional/Laporan.pdf "release-assets/sample-skripsi-${TAG_NAME}.pdf"
+          cp examples/01-Skripsi-Nasional/Laporan.docx "release-assets/sample-skripsi-${TAG_NAME}.docx"
+          ./build.sh examples/02-Makalah-Kuliah
+          cp examples/02-Makalah-Kuliah/Laporan.pdf "release-assets/sample-makalah-${TAG_NAME}.pdf"
+          ./build.sh examples/03-Jurnal-UAJY-IEEE
+          cp examples/03-Jurnal-UAJY-IEEE/Laporan.pdf "release-assets/sample-jurnal-ieee-${TAG_NAME}.pdf"
 
       - name: Setup Node.js for npm
         uses: actions/setup-node@v6
@@ -141,20 +147,33 @@ jobs:
           if [ -z "$NOTES" ]; then
             NOTES="Release $TAG_NAME"
           fi
-          echo "RELEASE_NOTES<<EOF" >> $GITHUB_OUTPUT
-          echo "$NOTES" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+          {
+            echo "RELEASE_NOTES<<EOF"
+            echo "$NOTES"
+            echo ""
+            echo "### Instalasi Cepat"
+            echo '```sh'
+            echo "npm install -g laporan-generator@${CLEAN_VER}"
+            echo "# atau tanpa instalasi global:"
+            echo "npx laporan-generator@${CLEAN_VER} --version"
+            echo '```'
+            echo ""
+            echo "### Contoh Keluaran (Assets)"
+            echo "Berkas PDF dan DOCX di bawah ini adalah contoh dokumen hasil kompilasi otomatis versi \`${TAG_NAME}\` (Skripsi, Makalah, dan Jurnal IEEE), bukan installer."
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Create Release
         id: create_release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: laporan-generator ${{ github.ref_name }}
           body: ${{ steps.changelog.outputs.RELEASE_NOTES }}
           files: |
-            Laporan.pdf
-            Laporan.docx
-            examples/Laporan-Akademik-Example.pdf
+            release-assets/sample-skripsi-${{ github.ref_name }}.pdf
+            release-assets/sample-skripsi-${{ github.ref_name }}.docx
+            release-assets/sample-makalah-${{ github.ref_name }}.pdf
+            release-assets/sample-jurnal-ieee-${{ github.ref_name }}.pdf
           draft: false
           prerelease: false

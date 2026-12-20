@@ -6,6 +6,20 @@ Format dokumen ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id
 
 ## [Unreleased]
 
+## [4.0.3] - 2026-12-20
+
+### Fixed
+- **MCP diagnostic JSON**: `laporan_doctor`, `laporan_audit`, dan `laporan_verify_citations` kini mengembalikan JSON diagnostik bersih saat pemeriksaan menemukan masalah (exit code 1), bukan membungkusnya sebagai error mentah.
+- **MCP security & deduplikasi sitasi**: `laporan_verify_citations` selalu menegakkan batas direktori `resolveWithinDirectory` (termasuk path absolut dan `../`), `add_citation` menolak duplikasi citekey secara case-insensitive dengan status `DUPLICATE`, dan header `User-Agent` Crossref memakai kontak maintainer resmi.
+- **Akurasi utilitas Python**: `verify-citations.py --offline` kini membedakan status `INCOMPLETE`, `HEALTHY`, dan `DEGRADED` secara akurat; `report-stats.py` mengabaikan email/fenced code serta menghitung blok tabel Markdown; `scan-preset.py` memakai `shutil.which` agar kompatibel dengan Windows.
+- **Sinkronisasi host & uninstall**: `lib/sync-hosts.js` hanya menulis ke AI host yang terdeteksi (atau via `--hosts`/`--all`) dengan fallback `npx -y laporan-generator mcp` saat jalan dari `_npx`; `lib/uninstall.js` kini mendukung komentar/trailing comma JSONC dan ikut menghapus `mcpServers.laporan` dari konfigurasi OpenCode tanpa mengganggu sibling server.
+- **Keselarasan versi, Docker & contoh**: Entrypoint Node membaca versi dari `package.json`, `.claude-plugin/plugin.json` dan `scripts/ingest.py` diselaraskan ke `4.0.3`, `lib/setup.js --docker` + `Dockerfile` selaras, serta metadata `examples/01-Skripsi-Nasional` dan `examples/03-Jurnal-UAJY-IEEE` dirapikan.
+
+### Changed
+- **Pipeline GitHub Release**: Naik ke `softprops/action-gh-release@v2`, membangun contoh rilis fresh per genre (`sample-skripsi`, `sample-makalah`, `sample-jurnal-ieee`), menghilangkan upload PDF statis lama, dan menyertakan panduan instalasi cepat di catatan rilis.
+
+---
+
 ## [4.0.2] - 2026-12-17
 
 ### Fixed

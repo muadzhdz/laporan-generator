@@ -22,25 +22,67 @@ BOLD = "\033[1m"
 NC = "\033[0m"
 
 
+def count_markdown_tables(text):
+    table_count = 0
+    in_block = False
+    has_separator = False
+    for line in text.splitlines():
+        if re.match(r"^\s*\|.*\|\s*$", line):
+            in_block = True
+            if re.match(r"^\s*\|[\s:|-]+\|\s*$", line) and "-" in line:
+                has_separator = True
+        else:
+            if in_block and has_separator:
+                table_count += 1
+            in_block = False
+            has_separator = False
+    if in_block and has_separator:
+        table_count += 1
+    return table_count
+
+
+def strip_fenced_code_blocks(text):
+    kept_lines = []
+    active_char = None
+    active_len = 0
+    for line in text.splitlines(keepends=True):
+        stripped = line.lstrip()
+        fence_match = re.match(r"^(`{3,}|~{3,})", stripped)
+        if active_char is None:
+            if fence_match:
+                fence = fence_match.group(1)
+                active_char = fence[0]
+                active_len = len(fence)
+                continue
+            kept_lines.append(line)
+        else:
+            close_match = re.match(rf"^{re.escape(active_char)}{{{active_len},}}\s*$", stripped)
+            if close_match:
+                active_char = None
+                active_len = 0
+    return "".join(kept_lines)
+
+
 def count_file_stats(filepath):
     with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
         content = f.read()
 
-    clean_text = re.sub(r"```.*?```", "", content, flags=re.S)
-    clean_text = re.sub(r"<!--.*?-->", "", clean_text, flags=re.S)
-    clean_text = re.sub(r"[#*_`~>|]", " ", clean_text)
+    no_fenced_code = strip_fenced_code_blocks(content)
+    no_comments = re.sub(r"<!--.*?-->", "", no_fenced_code, flags=re.S)
+    no_code = re.sub(r"`[^`\n]+`", "", no_comments)
+    clean_text = re.sub(r"[#*_`~>|]", " ", no_comments)
     words = clean_text.split()
 
-    h1 = len(re.findall(r"^#[^#].*$", content, re.M))
-    h2 = len(re.findall(r"^##[^#].*$", content, re.M))
-    h3 = len(re.findall(r"^###[^#].*$", content, re.M))
+    h1 = len(re.findall(r"^#[^#].*$", no_comments, re.M))
+    h2 = len(re.findall(r"^##[^#].*$", no_comments, re.M))
+    h3 = len(re.findall(r"^###[^#].*$", no_comments, re.M))
 
-    images = len(re.findall(r"!\[.*?\]\(.*?\)", content))
-    tables = len(re.findall(r"^\|.*\|[ \t]*$", content, re.M))
-    equations = len(re.findall(r"\$\$.*?\$\$", content, re.S)) + len(
-        re.findall(r"(?<!\$)\$(?!\$).+?(?<!\$)\$(?!\$)", content)
+    images = len(re.findall(r"!\[.*?\]\(.*?\)", no_comments))
+    tables = count_markdown_tables(no_comments)
+    equations = len(re.findall(r"\$\$.*?\$\$", no_comments, re.S)) + len(
+        re.findall(r"(?<!\$)\$(?!\$).+?(?<!\$)\$(?!\$)", no_comments)
     )
-    citations = re.findall(r"@([a-zA-Z0-9_:-]+)", content)
+    citations = re.findall(r"(?<![A-Za-z0-9._%+-])@([a-zA-Z0-9_:-]+)", no_code)
 
     return {
         "words": len(words),
@@ -49,7 +91,7 @@ def count_file_stats(filepath):
         "h2": h2,
         "h3": h3,
         "images": images,
-        "tables": max(0, tables // 3),
+        "tables": tables,
         "equations": equations,
         "citations": citations,
     }

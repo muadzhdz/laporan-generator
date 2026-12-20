@@ -276,7 +276,10 @@ def main():
     print("          LAPORAN GENERATOR - WRITING PATTERN AUDIT")
     print("=" * 70)
     for path, res in results.items():
-        rel = os.path.relpath(path)
+        try:
+            rel = os.path.relpath(path)
+        except ValueError:
+            rel = path
         if res.get("status") != "AUDITED":
             print(f"[-] {rel:32} | {res.get('message', 'SKIPPED')}")
             continue
