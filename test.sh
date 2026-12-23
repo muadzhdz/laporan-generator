@@ -331,10 +331,10 @@ if grep -q "doc-margin" "$TPL_DIR/template.typ"; then
 else
   fail "template.typ missing doc-margin variable"
 fi
-if [ -f "docs/campus-guide.md" ]; then
-  pass "docs/campus-guide.md present"
+if [ -f "docs/preset-guide.md" ] && [ ! -f "docs/campus-guide.md" ]; then
+  pass "docs/preset-guide.md present (legacy campus-guide.md removed)"
 else
-  fail "docs/campus-guide.md missing"
+  fail "docs/preset-guide.md missing or legacy docs/campus-guide.md still exists"
 fi
 echo ""
 
@@ -344,7 +344,7 @@ if [ -d "presets" ]; then
 else
   fail "presets/ directory missing"
 fi
-for p in standard.yml skripsi-4433.yml ui-skripsi.yml itb-ta.yml ugm-skripsi.yml its-skripsi.yml unpad-skripsi.yml ub-skripsi.yml undip-skripsi.yml unair-skripsi.yml ipb-ppki.yml telkom-ta.yml; do
+for p in standard.yml academic-standard.yml thesis.yml ieee-paper.yml apa7-paper.yml skripsi-4433.yml ui-skripsi.yml itb-ta.yml ugm-skripsi.yml its-skripsi.yml unpad-skripsi.yml ub-skripsi.yml undip-skripsi.yml unair-skripsi.yml ipb-ppki.yml telkom-ta.yml jurnal-uajy.yml jurnal-standar.yml; do
   if [ -f "presets/$p" ]; then
     pass "Preset $p present"
   else
@@ -371,6 +371,22 @@ if grep -q 'presets' lib/build.js && grep -q 'presets' lib/preset.js; then
 else
   fail "lib/build.js or lib/preset.js missing dynamic preset resolution"
 fi
+for gpreset in academic-standard apa7-paper; do
+  G_TMP=$(mktemp -d)
+  if node bin/nyerast.js init "$G_TMP" --preset "$gpreset" >/dev/null 2>&1 \
+    && node bin/nyerast.js build "$G_TMP" >/dev/null 2>&1 \
+    && [ -f "$G_TMP/Document.pdf" ] && [ -f "$G_TMP/Document.docx" ]; then
+    G_TXT=$(pdftotext "$G_TMP/Document.pdf" - 2>/dev/null || true)
+    if echo "$G_TXT" | grep -qE "DAFTAR ISI|BAB I|DAFTAR PUSTAKA"; then
+      fail "Global preset $gpreset leaked Indonesian labels into PDF"
+    else
+      pass "Global preset $gpreset builds English PDF + DOCX cleanly"
+    fi
+  else
+    fail "Global preset $gpreset failed PDF/DOCX build"
+  fi
+  rm -rf "$G_TMP"
+done
 echo ""
 
 echo "[T19] PDF Preset Scanner & Extractor check"

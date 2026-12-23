@@ -193,7 +193,30 @@ async function runMcpTest() {
   const resList = await waitForResponse(8);
   assert.ok(Array.isArray(resList.result.resources));
   assert.ok(resList.result.resources.length >= 4);
+  const resUris = resList.result.resources.map((r) => r.uri);
+  assert.ok(resUris.includes("nyerast://docs/preset-guide"), "resources/list must include nyerast://docs/preset-guide");
+  assert.strictEqual(resUris.includes("nyerast://docs/campus-guide"), false, "resources/list must omit legacy campus-guide");
   console.log("  ✔ [OK] resources/list returned " + resList.result.resources.length + " resources");
+
+  send({
+    jsonrpc: "2.0",
+    id: 191,
+    method: "resources/read",
+    params: { uri: "nyerast://docs/preset-guide" }
+  });
+  const presetGuideRes = await waitForResponse(191);
+  assert.ok(presetGuideRes.result.contents[0].text.length > 100);
+  assert.match(presetGuideRes.result.contents[0].text, /Preset/i);
+
+  send({
+    jsonrpc: "2.0",
+    id: 192,
+    method: "resources/read",
+    params: { uri: "nyerast://docs/campus-guide" }
+  });
+  const legacyGuideRes = await waitForResponse(192);
+  assert.strictEqual(legacyGuideRes.result.contents[0].text, presetGuideRes.result.contents[0].text);
+  console.log("  ✔ [OK] resources/read preset-guide and campus-guide alias return identical content");
 
   send({
     jsonrpc: "2.0",
@@ -214,8 +237,9 @@ async function runMcpTest() {
     params: { uri: "nyerast://docs/preset-sources" }
   });
   const presetSourcesRes = await waitForResponse(19);
-  assert.match(presetSourcesRes.result.contents[0].text, /Status pemetaan nilai preset/);
+  assert.match(presetSourcesRes.result.contents[0].text, /Verification Status/i);
   assert.match(presetSourcesRes.result.contents[0].text, /ipb-ppki/);
+  assert.match(presetSourcesRes.result.contents[0].text, /academic-standard/);
   console.log("  ✔ [OK] resources/read preset sources returned scope and verification status");
 
   send({

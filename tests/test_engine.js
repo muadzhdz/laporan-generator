@@ -308,6 +308,8 @@ async function runTests() {
     assert.strictEqual(helpRes.status, 0);
     assert.ok(helpRes.stdout.includes("NYERAST"));
     assert.strictEqual(/PENGGUNAAN|KOMPILASI|Perintah tidak dikenal/i.test(helpRes.stdout), false);
+    assert.strictEqual(helpRes.stdout.includes("Laporan.pdf"), false, "nyerast help must not reference Laporan.pdf");
+    assert.strictEqual(helpRes.stdout.includes("Document.pdf"), true, "nyerast help must reference Document.pdf");
 
     const unknownRes = runCli(["definitely-not-a-command"]);
     assert.strictEqual(unknownRes.status, 1);
@@ -372,16 +374,50 @@ async function runTests() {
 
     const stalePkgRoot = path.join(tmpRoot, "stale-pkg");
     fs.mkdirSync(path.join(stalePkgRoot, "scripts"), { recursive: true });
+    fs.mkdirSync(path.join(stalePkgRoot, "docs"), { recursive: true });
+    fs.mkdirSync(path.join(stalePkgRoot, "presets"), { recursive: true });
     fs.mkdirSync(path.join(stalePkgRoot, ".agents/skills/nyerast/resources/scripts"), { recursive: true });
     fs.mkdirSync(path.join(stalePkgRoot, ".agents/skills/nyerast/scripts"), { recursive: true });
+    fs.mkdirSync(path.join(stalePkgRoot, ".agents/skills/nyerast/references"), { recursive: true });
+    fs.mkdirSync(path.join(stalePkgRoot, ".agents/skills/nyerast/resources/presets"), { recursive: true });
     fs.writeFileSync(path.join(stalePkgRoot, "scripts/report-stats.py"), "print('ok')\n", "utf8");
     fs.writeFileSync(path.join(stalePkgRoot, "scripts/test_scripts.py"), "print('test')\n", "utf8");
+    fs.writeFileSync(path.join(stalePkgRoot, "docs/preset-guide.md"), "# Preset Guide\n", "utf8");
+    fs.writeFileSync(path.join(stalePkgRoot, "presets/standard.yml"), "preset_id: standard\n", "utf8");
     fs.writeFileSync(path.join(stalePkgRoot, ".agents/skills/nyerast/resources/scripts/old.py"), "stale", "utf8");
     fs.writeFileSync(path.join(stalePkgRoot, ".agents/skills/nyerast/scripts/test_scripts.py"), "stale", "utf8");
+    fs.writeFileSync(path.join(stalePkgRoot, ".agents/skills/nyerast/references/campus-guide.md"), "stale", "utf8");
+    fs.writeFileSync(path.join(stalePkgRoot, ".agents/skills/nyerast/resources/presets/old.yml"), "stale", "utf8");
     syncHosts.syncInternalResources(stalePkgRoot);
     assert.strictEqual(fs.existsSync(path.join(stalePkgRoot, ".agents/skills/nyerast/resources/scripts")), false);
     assert.strictEqual(fs.existsSync(path.join(stalePkgRoot, ".agents/skills/nyerast/scripts/test_scripts.py")), false);
     assert.strictEqual(fs.existsSync(path.join(stalePkgRoot, ".agents/skills/nyerast/scripts/report-stats.py")), true);
+    assert.strictEqual(fs.existsSync(path.join(stalePkgRoot, ".agents/skills/nyerast/references/campus-guide.md")), false);
+    assert.strictEqual(fs.existsSync(path.join(stalePkgRoot, ".agents/skills/nyerast/references/preset-guide.md")), true);
+    assert.strictEqual(fs.existsSync(path.join(stalePkgRoot, ".agents/skills/nyerast/resources/presets/old.yml")), false);
+    assert.strictEqual(fs.existsSync(path.join(stalePkgRoot, ".agents/skills/nyerast/resources/presets/standard.yml")), true);
+
+    assert.strictEqual(fs.existsSync(path.join(ROOT, "docs/preset-guide.md")), true);
+    assert.strictEqual(fs.existsSync(path.join(ROOT, "docs/campus-guide.md")), false);
+    assert.strictEqual(fs.existsSync(path.join(ROOT, ".agents/skills/nyerast/references/campus-guide.md")), false);
+    if (hasCommand("pandoc") && hasCommand("typst")) {
+      for (const gPreset of ["academic-standard", "apa7-paper"]) {
+        const gDir = path.join(tmpRoot, "global-preset-" + gPreset);
+        const gInit = runCli(["init", gDir, "--preset", gPreset]);
+        assert.strictEqual(gInit.status, 0, gInit.stderr);
+        const gBuild = runCli(["build", gDir]);
+        assert.strictEqual(gBuild.status, 0, gBuild.stderr);
+        const pdfPath = path.join(gDir, "Document.pdf");
+        const docxPath = path.join(gDir, "Document.docx");
+        assert.strictEqual(fs.existsSync(pdfPath), true);
+        assert.strictEqual(fs.existsSync(docxPath), true);
+        if (hasCommand("pdftotext")) {
+          const pdfText = spawnSync("pdftotext", [pdfPath, "-"], { encoding: "utf8" }).stdout || "";
+          assert.strictEqual(/DAFTAR ISI|BAB I|DAFTAR PUSTAKA/.test(pdfText), false, gPreset + " PDF must not emit Indonesian labels");
+          assert.strictEqual(/TABLE OF CONTENTS|REFERENCES/.test(pdfText), true, gPreset + " PDF must emit English headings");
+        }
+      }
+    }
 
     const citeVerifyRes = runCli(["citations", "verify", "--bib", path.join(thinBuildDir, "references.bib"), "--offline"]);
     assert.strictEqual(/Berkas BibTeX|Total Entri\b|HASIL:|tidak ditemukan/i.test(citeVerifyRes.stdout + citeVerifyRes.stderr), false);

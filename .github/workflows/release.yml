@@ -9,21 +9,23 @@ jobs:
   windows-validation:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '22'
-      - uses: actions/setup-python@v5
+          node-version: '24'
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install document dependencies
         shell: pwsh
         run: .\scripts\setup-deps.ps1 -Force
-      - name: Validate PowerShell, Python, and MCP
+      - name: Validate CLI, Python, Node engine, and MCP
         shell: pwsh
         run: |
-          .\laporan.ps1 preset validate
+          node bin/nyerast.js preset validate
           if ($LASTEXITCODE -ne 0) { throw "Preset validation failed: $LASTEXITCODE" }
+          node tests/test_engine.js
+          if ($LASTEXITCODE -ne 0) { throw "Node engine tests failed: $LASTEXITCODE" }
           python scripts/test_scripts.py
           if ($LASTEXITCODE -ne 0) { throw "Python tests failed: $LASTEXITCODE" }
           node tests/test_mcp.js
@@ -31,27 +33,27 @@ jobs:
       - name: Smoke-test native PDF and DOCX build
         shell: pwsh
         run: |
-          $project = Join-Path $env:TEMP ("laporan-release-" + [guid]::NewGuid())
-          node bin/laporan-generator.js init $project --preset standard
+          $project = Join-Path $env:TEMP ("nyerast-release-" + [guid]::NewGuid())
+          node bin/nyerast.js init $project --preset thesis
           if ($LASTEXITCODE -ne 0) { throw "Initialization failed: $LASTEXITCODE" }
-          Push-Location $project
           try {
-            .\laporan.ps1 build
+            node bin/nyerast.js build $project
             if ($LASTEXITCODE -ne 0) { throw "Build failed: $LASTEXITCODE" }
-            if (-not (Test-Path Laporan.pdf) -or -not (Test-Path Laporan.docx)) { throw "Build outputs are missing" }
+            if (-not (Test-Path (Join-Path $project "Document.pdf")) -or -not (Test-Path (Join-Path $project "Document.docx"))) {
+              throw "Build outputs are missing"
+            }
           } finally {
-            Pop-Location
             Remove-Item $project -Recurse -Force -ErrorAction SilentlyContinue
           }
 
   macos-validation:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '22'
-      - uses: actions/setup-python@v5
+          node-version: '24'
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install document dependencies
@@ -59,24 +61,23 @@ jobs:
       - name: Run test suites
         run: |
           ./test.sh
+          node tests/test_engine.js
           python3 scripts/test_scripts.py
           node tests/test_mcp.js
           ./examples/build_examples.sh
       - name: Build release documents
-        run: |
-          ./build.sh templates/default
-          ./build-docx.sh templates/default
+        run: node bin/nyerast.js build templates/default
 
   nix-validation:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v31
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
-      - name: Run test suite in the flake environment
-        run: nix develop --command bash -lc './test.sh'
+      - name: Run full suite in the flake environment
+        run: nix develop --command bash -lc './test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'
 
   release:
     runs-on: ubuntu-latest
@@ -87,7 +88,7 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install System Dependencies
         run: |
@@ -101,23 +102,28 @@ jobs:
           rm -rf /tmp/pandoc.deb /tmp/typst.tar.xz /tmp/typst-x86_64-unknown-linux-musl
 
       - name: Run Test Suite
-        run: ./test.sh
+        run: ./test.sh && node tests/test_engine.js && python3 scripts/test_scripts.py
 
-      - name: Build Release Sample Documents
+      - name: Build Release Sample Documents (EN + ID)
         run: |
           TAG_NAME=${GITHUB_REF#refs/tags/}
           mkdir -p release-assets
-          ./build.sh examples/01-Skripsi-Nasional
-          ./build-docx.sh examples/01-Skripsi-Nasional
-          cp examples/01-Skripsi-Nasional/Laporan.pdf "release-assets/sample-skripsi-${TAG_NAME}.pdf"
-          cp examples/01-Skripsi-Nasional/Laporan.docx "release-assets/sample-skripsi-${TAG_NAME}.docx"
-          ./build.sh examples/02-Makalah-Kuliah
-          cp examples/02-Makalah-Kuliah/Laporan.pdf "release-assets/sample-makalah-${TAG_NAME}.pdf"
-          ./build.sh examples/03-Jurnal-UAJY-IEEE
-          cp examples/03-Jurnal-UAJY-IEEE/Laporan.pdf "release-assets/sample-jurnal-ieee-${TAG_NAME}.pdf"
+          node bin/nyerast.js build examples/04-Global-Thesis-EN
+          cp examples/04-Global-Thesis-EN/Document.pdf "release-assets/sample-thesis-en-${TAG_NAME}.pdf"
+          cp examples/04-Global-Thesis-EN/Document.docx "release-assets/sample-thesis-en-${TAG_NAME}.docx"
+          node bin/nyerast.js build examples/05-IEEE-Paper-EN
+          cp examples/05-IEEE-Paper-EN/Document.pdf "release-assets/sample-ieee-en-${TAG_NAME}.pdf"
+          cp examples/05-IEEE-Paper-EN/Document.docx "release-assets/sample-ieee-en-${TAG_NAME}.docx"
+          node bin/nyerast.js build examples/01-Skripsi-Nasional
+          cp examples/01-Skripsi-Nasional/Document.pdf "release-assets/sample-skripsi-${TAG_NAME}.pdf"
+          cp examples/01-Skripsi-Nasional/Document.docx "release-assets/sample-skripsi-${TAG_NAME}.docx"
+          node bin/nyerast.js build examples/02-Makalah-Kuliah
+          cp examples/02-Makalah-Kuliah/Document.pdf "release-assets/sample-makalah-${TAG_NAME}.pdf"
+          node bin/nyerast.js build examples/03-Jurnal-UAJY-IEEE
+          cp examples/03-Jurnal-UAJY-IEEE/Document.pdf "release-assets/sample-jurnal-ieee-${TAG_NAME}.pdf"
 
       - name: Setup Node.js for npm
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
@@ -151,15 +157,15 @@ jobs:
             echo "RELEASE_NOTES<<EOF"
             echo "$NOTES"
             echo ""
-            echo "### Instalasi Cepat"
+            echo "### Quick Install"
             echo '```sh'
-            echo "npm install -g laporan-generator@${CLEAN_VER}"
-            echo "# atau tanpa instalasi global:"
-            echo "npx laporan-generator@${CLEAN_VER} --version"
+            echo "npm install -g nyerast@${CLEAN_VER}"
+            echo "# or run without global installation:"
+            echo "npx nyerast@${CLEAN_VER} --version"
             echo '```'
             echo ""
-            echo "### Contoh Keluaran (Assets)"
-            echo "Berkas PDF dan DOCX di bawah ini adalah contoh dokumen hasil kompilasi otomatis versi \`${TAG_NAME}\` (Skripsi, Makalah, dan Jurnal IEEE), bukan installer."
+            echo "### Compiled Sample Outputs (Assets)"
+            echo "The attached PDF and DOCX files are compiled reference outputs for \`${TAG_NAME}\` across English (Global Thesis, IEEE Paper) and Indonesian (Skripsi, Makalah, Jurnal IEEE) presets, not installers."
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
@@ -168,9 +174,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: laporan-generator ${{ github.ref_name }}
+          name: nyerast ${{ github.ref_name }}
           body: ${{ steps.changelog.outputs.RELEASE_NOTES }}
           files: |
+            release-assets/sample-thesis-en-${{ github.ref_name }}.pdf
+            release-assets/sample-thesis-en-${{ github.ref_name }}.docx
+            release-assets/sample-ieee-en-${{ github.ref_name }}.pdf
+            release-assets/sample-ieee-en-${{ github.ref_name }}.docx
             release-assets/sample-skripsi-${{ github.ref_name }}.pdf
             release-assets/sample-skripsi-${{ github.ref_name }}.docx
             release-assets/sample-makalah-${{ github.ref_name }}.pdf

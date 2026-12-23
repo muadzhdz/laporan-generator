@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://raw.githubusercontent.com/muadzhdz/laporan-generator/main/docs/metadata.schema.json",
-  "title": "Laporan Generator Metadata Schema",
-  "description": "JSON Schema untuk validasi dan autocompletion metadata.yml pada Laporan Generator (v4.0.3)",
+  "title": "Nyerast Metadata Schema",
+  "description": "JSON Schema for validating and autocompleting metadata.yml in Nyerast (v0.1.0)",
   "type": "object",
   "required": [
     "title",
@@ -13,15 +13,15 @@
   "properties": {
     "title": {
       "type": "string",
-      "description": "Judul utama laporan atau karya ilmiah"
+      "description": "Primary title of the thesis, report, or journal manuscript"
     },
     "subtitle": {
       "type": "string",
-      "description": "Sub-judul atau keterangan jenis laporan (opsional)"
+      "description": "Optional subtitle or document classification"
     },
     "author": {
       "type": "array",
-      "description": "Daftar penulis laporan atau artikel",
+      "description": "List of document authors",
       "minItems": 1,
       "items": {
         "type": "object",
@@ -31,66 +31,70 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Nama lengkap penulis"
+            "description": "Author full name"
           },
           "nim": {
             "type": "string",
-            "description": "Nomor Induk Mahasiswa (NIM / NPM / NISN)"
+            "description": "Student or researcher identification number (optional)"
           },
           "affiliation": {
             "type": "string",
-            "description": "Afiliasi institusi / prodi penulis (khusus jurnal)"
+            "description": "Institutional or departmental affiliation (recommended for journal papers)"
           },
           "email": {
             "type": "string",
             "format": "email",
-            "description": "Alamat surel penulis (khusus jurnal)"
+            "description": "Author email address (rendered in journal headers)"
           }
         }
       }
     },
     "lecturer": {
       "type": "string",
-      "description": "Nama lengkap dan gelar dosen pengampu atau pembimbing"
+      "description": "Supervisor, advisor, or course instructor name with academic titles"
     },
     "lecturer_label": {
       "type": "string",
-      "default": "Dosen Pengampu:",
-      "description": "Label peran dosen pada halaman sampul"
+      "default": "Supervisor:",
+      "description": "Label rendered above the supervisor or instructor name on the cover page"
     },
     "course": {
       "type": "string",
-      "description": "Nama mata kuliah atau jenis proyek tugas akhir"
+      "description": "Course name, degree program deliverable, or project track"
     },
     "institution": {
       "type": "string",
-      "description": "Nama universitas, institut, politeknik, atau sekolah"
+      "description": "University, institute, research laboratory, or organization name"
     },
     "faculty": {
       "type": "string",
-      "description": "Nama fakultas atau sekolah tinggi"
+      "description": "Faculty, school, or college name"
     },
     "department": {
       "type": "string",
-      "description": "Nama program studi atau departemen"
+      "description": "Department or study program name"
     },
     "city": {
       "type": "string",
-      "description": "Kota lokasi institusi"
+      "description": "Institution city (used on cover and approval sheet)"
     },
     "year": {
       "type": "string",
-      "description": "Tahun ajaran atau tahun kelulusan (contoh: 2026)"
+      "description": "Publication or academic year (e.g., 2026 or 2025/2026)"
     },
     "date": {
       "type": "string",
-      "description": "Bulan dan tahun penyusunan (contoh: Juli 2026)"
+      "description": "Submission month and year (e.g., August 2026)"
     },
     "preset": {
       "type": "string",
       "default": "standard",
       "enum": [
         "standard",
+        "academic-standard",
+        "thesis",
+        "ieee-paper",
+        "apa7-paper",
         "skripsi-4433",
         "ui-skripsi",
         "itb-ta",
@@ -105,7 +109,7 @@
         "jurnal-uajy",
         "jurnal-standar"
       ],
-      "description": "ID preset format kampus atau standar jurnal ilmiah"
+      "description": "Formatting preset ID from presets/*.yml"
     },
     "doc_type": {
       "type": "string",
@@ -114,7 +118,7 @@
         "thesis",
         "journal"
       ],
-      "description": "Paradigma dokumen: thesis (skripsi dengan sampul/TOC) atau journal (artikel IMRaD)"
+      "description": "Document layout mode: thesis (separate cover, preface, TOC) or journal (page-1 article header without cover/TOC)"
     },
     "citation_style": {
       "type": "string",
@@ -123,7 +127,7 @@
         "apa",
         "ieee"
       ],
-      "description": "Gaya sitasi utama (apa atau ieee)"
+      "description": "Primary citation style (apa or ieee)"
     },
     "csl": {
       "type": "string",
@@ -132,7 +136,7 @@
         "apa.csl",
         "ieee.csl"
       ],
-      "description": "Nama berkas CSL spesifik"
+      "description": "CSL stylesheet filename for Pandoc citeproc"
     },
     "lang": {
       "type": "string",
@@ -161,38 +165,38 @@
     "daftar_gambar": {
       "type": "boolean",
       "default": false,
-      "description": "Aktifkan halaman DAFTAR GAMBAR pada front-matter"
+      "description": "Legacy alias for list_of_figures"
     },
     "daftar_tabel": {
       "type": "boolean",
       "default": false,
-      "description": "Aktifkan halaman DAFTAR TABEL pada front-matter"
+      "description": "Legacy alias for list_of_tables"
     },
     "abstract_id": {
       "type": "string",
-      "description": "Teks ringkasan/abstrak Bahasa Indonesia"
+      "description": "Indonesian abstract text (optional)"
     },
     "keywords_id": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Daftar kata kunci Bahasa Indonesia"
+      "description": "Indonesian keyword list"
     },
     "abstract_en": {
       "type": "string",
-      "description": "Teks abstract Bahasa Inggris"
+      "description": "English abstract text (optional)"
     },
     "keywords_en": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Daftar keywords Bahasa Inggris"
+      "description": "English keyword list"
     },
     "approval": {
       "type": "object",
-      "description": "Konfigurasi Lembar Pengesahan",
+      "description": "Opt-in Approval Sheet configuration",
       "properties": {
         "city": {
           "type": "string"

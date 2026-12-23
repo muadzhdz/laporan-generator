@@ -37,7 +37,7 @@ function showHelp() {
     build [dir]         Compile document to both PDF (Typst) and Word (DOCX)
     pdf [dir]           Compile PDF via Typst engine
     docx [dir]          Compile Microsoft Word (.docx) with dual page numbering
-    view [dir]          Open Laporan.pdf in the system PDF viewer
+    view [dir]          Open Document.pdf (or configured output_name) in the PDF viewer
     watch [dir]         Watch project files and rebuild PDF on changes
     clean [dir]         Remove generated build artifacts and temp directories
 

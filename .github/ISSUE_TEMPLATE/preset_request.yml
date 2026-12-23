@@ -1,0 +1,53 @@
+name: Institutional / Journal Preset Request
+description: Propose a new academic preset or update an existing university or journal preset
+title: "[PRESET] "
+labels:
+  - enhancement
+  - good first issue
+body:
+  - type: input
+    id: institution
+    attributes:
+      label: Institution or Journal Name
+      description: Full name of the university, faculty/department (if specific), or journal.
+      placeholder: University X - Faculty of Engineering / Journal Y
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Official Guideline Source
+      description: Link to the official PDF or stylesheet webpage and its publication year.
+      placeholder: https://... (Thesis Writing Guidelines 2026)
+    validations:
+      required: true
+  - type: dropdown
+    id: doc_type
+    attributes:
+      label: Document Type
+      options:
+        - Thesis / Dissertation
+        - Technical / Capstone / Lab Report
+        - Research Proposal
+        - Journal / Conference Paper (IMRaD)
+    validations:
+      required: true
+  - type: textarea
+    id: formatting
+    attributes:
+      label: Formatting Rules Summary
+      description: List paper size, margins (top/bottom/left/right), font family & size, line spacing, citation style, language (`en`/`id`), and heading numbering.
+      placeholder: |
+        - Paper: A4
+        - Margins: Top 2.54cm, Bottom 2.54cm, Left 3.81cm, Right 2.54cm
+        - Font: 12pt serif, 1.5 spacing
+        - Language: en
+        - Citations: APA / IEEE
+    validations:
+      required: true
+  - type: checkboxes
+    id: willingness
+    attributes:
+      label: Contribution Readiness
+      options:
+        - label: I am willing to help test or submit a PR following `docs/preset-schema.md`

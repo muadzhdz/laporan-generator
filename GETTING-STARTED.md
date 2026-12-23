@@ -1,188 +1,158 @@
-# Panduan Memulai: Zero to Document (Laporan Generator v4.0.3)
+# Getting Started: Zero to Publication-Ready Document (Nyerast v0.1.0)
 
-Selamat datang di **Laporan Generator v4.0.3** — engine kompilasi dokumen akademik universal berbasis **Typst (PDF)** dan **Pandoc + OpenXML (Word DOCX)** untuk AI Agent, mahasiswa, dan software engineer.
+Welcome to **Nyerast** — a zero-dependency Node.js CLI and native MCP server that compiles modular Markdown into **Typst PDF** and **Microsoft Word (OpenXML DOCX)** across Linux, macOS, and Windows.
 
 ---
 
-## 1. Pilihan Alur Kerja (Workflow)
+## 1. Choose Your Workflow
 
-Pilih jalur yang paling sesuai dengan kebutuhan Anda:
-
-| Jalur | Prasyarat | Skenario Penggunaan |
+| Path | Prerequisites | Best For |
 | :--- | :--- | :--- |
-| **[A. npx / Global CLI](#opsi-a-npx--global-cli-direkomendasikan)** | Node.js v18+ | Membuat dokumen skripsi/jurnal baru di folder mana saja tanpa clone git |
-| **[B. Native MCP Server](#opsi-b-native-mcp-server-untuk-ai-agent)** | Antigravity / Claude Code / Cursor | AI Agent mengelola pembuatan, audit, sitasi, dan kompilasi secara otonom |
-| **[C. Nix Flake](#opsi-c-nix-flake-bebas-konflik-sistem)** | Nix (`nix develop`) | Lingkungan terisolasi otomatis dengan Pandoc, Typst, Python, dan CSL |
-| **[D. Docker Container](#opsi-d-docker-container)** | Docker Desktop | Kompilasi tanpa menginstall dependensi lokal di sistem operasi |
+| **[A. npx / Global CLI](#option-a-npx--global-cli-recommended)** | Node.js 18+, Pandoc, Typst, Python 3, ImageMagick | Authors building theses, reports, or papers in any directory |
+| **[B. Native MCP Server](#option-b-native-mcp-server-for-ai-agents)** | Antigravity / Claude Code / OpenCode / Cursor | AI agents scaffolding, grounding citations, auditing, and compiling autonomously |
+| **[C. Nix Flake](#option-c-nix-flake-reproducible-toolchain)** | Nix (`nix develop`) | Isolated Linux/macOS toolchain with exact Pandoc, Typst, Python, and LibreOffice versions |
+| **[D. Docker Container](#option-d-docker-container)** | Docker Desktop / Engine | Building documents without installing local typesetting binaries |
 
 ---
 
-## Opsi A: npx / Global CLI (Direkomendasikan)
+## Option A: npx / Global CLI (Recommended)
 
-Anda tidak perlu meng-clone repositori ini ke project skripsi Anda. Gunakan perintah `npx` langsung:
+### 1. Initialize a Thin Workspace
+```sh
+# Global English thesis (1.5in left binding margin, Roman chapters, APA)
+npx nyerast init my-thesis --preset thesis
 
-### 1. Inisialisasi Proyek Baru
-```bash
-# Inisialisasi dokumen skripsi dengan preset kampus (misal: UI, ITB, UGM, ITS, Telkom)
-npx laporan-generator init skripsi-saya --preset ui-skripsi
+# Or IEEE research paper (IMRaD, page-1 article header, IEEE numeric citations)
+npx nyerast init ieee-paper --preset ieee-paper
 
-# Atau inisialisasi artikel jurnal ilmiah (format IMRaD, IEEE CSL, UAJY JBI)
-npx laporan-generator init paper-jurnal --preset jurnal-uajy
+# Or an Indonesian regional thesis preset (auto-sets lang: "id")
+npx nyerast init skripsi-saya --preset ui-skripsi
 
-cd skripsi-saya/
+cd my-thesis
 ```
 
-### 2. Struktur Proyek yang Dihasilkan
+### 2. Generated Workspace Structure (Thin Init)
+By default, `nyerast init` copies **only author content** — no clutter of build scripts or template internals:
+
 ```text
-skripsi-saya/
-├── metadata.yml       # Konfigurasi judul, penulis, institusi, preset, dan flag opt-in
-├── cover.md           # Halaman pengantar dan kata pengantar (dilewati pada mode jurnal)
-├── chapters/          # Bab-bab dokumen dalam format Markdown modular
-│   ├── bab1-pendahuluan.md
-│   ├── bab2-tinjauan-pustaka.md
-│   ├── bab3-metodologi.md
-│   ├── bab4-hasil-pembahasan.md
-│   └── bab5-penutup.md
-├── references.bib     # Database sitasi BibTeX
-├── logo.jpg           # Logo resmi institusi
-├── build.sh           # Runner kompilasi Typst PDF lokal
-├── build-docx.sh      # Runner kompilasi Word OpenXML DOCX lokal
-├── laporan            # CLI helper Bash (Linux / macOS)
-└── laporan.ps1        # CLI helper PowerShell (Windows native)
+my-thesis/
+├── metadata.yml       # Title, authors, institution, preset, lang, output_name, opt-in flags
+├── cover.md           # Preface and localized front-matter transitions (skipped in journal mode)
+├── chapters/          # Modular Markdown chapters (naturally sorted, any filename)
+│   ├── chapter1-introduction.md
+│   ├── chapter2-literature-review.md
+│   ├── chapter3-methodology.md
+│   ├── chapter4-results.md
+│   └── chapter5-conclusion.md
+├── references.bib     # BibTeX citation database
+└── logo.jpg           # Institution logo for the cover page
 ```
 
-### 3. Audit Pra-Kompilasi (Health & Writing Patterns)
-Sebelum kompilasi, verifikasi integritas dokumen dan tinjau pola tulisan:
+Need to customize `template.typ`, `docx.lua`, `reference.docx`, or CSL files locally? Eject them at any time without overwriting your existing prose or `metadata.yml`:
 
-```bash
-# 1. Audit kesehatan dokumen (cek sitasi hilang, gambar rusak, heading manual, box-drawing)
-./laporan doctor
-
-# 2. Periksa resolusi DOI dan metadata sitasi via Crossref
-./laporan citations verify
-
-# 3. Tinjau pola tulisan (heuristik; bukan detektor AI atau pemeriksa orisinalitas)
-./laporan audit
+```sh
+nyerast init . --eject-template
 ```
 
-### 4. Kompilasi PDF & Word DOCX
-```bash
-# Kompilasi langsung menjadi Laporan.pdf dan Laporan.docx
-./laporan build
+### 3. Pre-Compilation Quality Checks
+```sh
+# 1. Check dependencies, Markdown syntax, local images, and citation keys
+nyerast doctor
 
-# Atau buat hanya DOCX
-./laporan docx
+# 2. Verify DOI reachability and metadata against Crossref (add --offline when air-gapped)
+nyerast citations verify
 
-# Buka PDF di penampil dokumen bawaan
-./laporan view
+# 3. Review writing-pattern heuristics (sentence variance & clichés; not an AI detector)
+nyerast audit --strict
+```
+
+### 4. Compile PDF & Word DOCX
+```sh
+# Build both Document.pdf and Document.docx (or <output_name>.{pdf,docx})
+nyerast build
+
+# Build a single format
+nyerast pdf
+nyerast docx
+
+# Open the compiled PDF in your default viewer
+nyerast view
+
+# Auto-rebuild PDF while editing chapters
+nyerast watch
 ```
 
 ---
 
-## Opsi B: Native MCP Server (Untuk AI Agent)
+## Option B: Native MCP Server (For AI Agents)
 
-Jika Anda menggunakan AI Assistant seperti **Antigravity**, **Claude Code**, **OpenCode**, atau **Cursor**:
+Register Nyerast automatically in detected local AI hosts (**Antigravity**, **Claude Code**, **OpenCode**, **Cursor**):
 
-### 1. Daftarkan Server MCP
-Jalankan sinkronisasi otomatis ke host lokal:
-```bash
-npx laporan-generator sync-hosts
+```sh
+npx nyerast sync-hosts
 ```
 
-Atau tambahkan ke konfigurasi MCP client Anda (`claude_desktop_config.json` / `antigravity.json`):
+Or add the stdio MCP server manually to your client config:
+
 ```json
 {
   "mcpServers": {
-    "laporan": {
+    "nyerast": {
       "command": "npx",
-      "args": ["-y", "laporan-generator", "mcp"]
+      "args": ["-y", "nyerast", "mcp"]
     }
   }
 }
 ```
 
-### 2. Tool MCP yang Siap Digunakan AI
-- `laporan_init`: Inisialisasi workspace dokumen dengan parameter preset kampus.
-- `laporan_presets`: Membaca konfigurasi awal margin dan aturan bab dari 14 preset kampus/jurnal.
-- `laporan_citations`: Pencarian DOI nyata di CrossRef dan penambahan BibTeX ke `references.bib`.
-- `laporan_verify_citations`: Audit keabsahan tautan DOI secara daring atau luring.
-- `laporan_doctor`: Audit diagnostik kelengkapan berkas dan sintaks.
-- `laporan_audit`: Tinjauan heuristik variasi kalimat dan pola tulisan; bukan detektor AI.
-- `laporan_stats`: Menghitung statistik kata, bab, dan estimasi tebal halaman.
-- `laporan_import`: Ekstraksi berkas `.docx`, `.pdf`, `.pptx`, `.xlsx` menjadi bab Markdown.
-- `laporan_build`: Kompilasi otonom menjadi `Laporan.pdf` dan `Laporan.docx`.
+### Available Native MCP Tools
+- `nyerast_init`: Scaffold a workspace (`preset`, `title`, `author_name`, `author_id`, `institution`, `eject_template`).
+- `nyerast_presets`: List or inspect all 18 global & regional presets.
+- `nyerast_citations`: Search Crossref for real DOIs, fetch BibTeX, add entries safely without duplicates, and validate `references.bib`.
+- `nyerast_verify_citations`: Audit DOI reachability and metadata (online or `--offline`).
+- `nyerast_doctor`: Inspect project structure, local assets, syntax, and citation keys.
+- `nyerast_audit`: Run heuristic writing-pattern checks (`pattern_score`; not an AI detector).
+- `nyerast_stats`: Compute word count, chapters, tables, equations, citations, and estimated pages.
+- `nyerast_import`: Extract `.docx`, `.pdf`, `.pptx`, or `.xlsx` files into Markdown chapters.
+- `nyerast_build`: Compile `Document.pdf` and `Document.docx` (or configured `output_name`).
 
 ---
 
-## Opsi C: Nix Flake (Bebas Konflik Sistem)
+## Option C: Nix Flake (Reproducible Toolchain)
 
-Jika Anda menggunakan Linux atau macOS dengan Nix:
-
-```bash
-# Masuk ke shell dengan dependensi lengkap (Pandoc 3.7+, Typst 0.15+, Python 3.14, ImageMagick)
+```sh
 nix develop
-
-# Jalankan perintah kompilasi di dalam shell terisolasi
-./laporan build
+node bin/nyerast.js build templates/default
 ```
 
 ---
 
-## Opsi D: Docker Container
+## Option D: Docker Container
 
-Kompilasi dokumen tanpa menginstal package apa pun di OS host:
-
-```bash
-# Build PDF di dalam container
-docker compose run --rm laporan-generator
-
-# Mode auto-rebuild saat berkas Markdown disimpan
-docker compose run --rm watch
+```sh
+docker compose run --rm nyerast
 ```
 
 ---
 
-## 2. Mode Dokumen: Skripsi vs Artikel Jurnal
+## 2. Document Modes & Localization
 
-Laporan Generator mendukung dua paradigma dokumen:
+### Document Modes (`doc_type`)
+- **Thesis / Report (`doc_type: "thesis"`, default)**: Cover Page → Approval Sheet *(opt-in)* → Abstract *(opt-in)* → Preface → Table of Contents → List of Figures/Tables *(opt-in)* → Body Chapters (Arabic pages `1, 2, 3`) → References.
+- **Journal Article (`doc_type: "journal"`)**: Page 1 renders Title, Authors, Affiliations, Emails, Abstract, and Keywords directly above Section 1 (`1. INTRODUCTION`, `2. METHODS`, ...). Separate cover, preface, and TOC are automatically skipped.
 
-### A. Mode Skripsi / Tugas Akhir / Tesis (`doc_type: "thesis"`)
-- **Struktur**: Sampul Depan $\to$ Lembar Pengesahan (opt-in) $\to$ Kata Pengantar $\to$ Daftar Isi $\to$ Batang Tubuh (BAB I s.d. BAB V) $\to$ Daftar Pustaka.
-- **Penomoran**: Angka Romawi kecil (`i, ii, iii`) pada bagian depan dan Angka Arab (`1, 2, 3`) pada bab utama.
-- **Heading**: Awalan otomatis `BAB I PENDAHULUAN`, `1.1 Latar Belakang`.
-- **Gaya Sitasi Default**: APA 7th Edition (`apa.csl`).
-
-### B. Mode Artikel Jurnal Ilmiah (`doc_type: "journal"`)
-- **Preset Rekomendasi**: `jurnal-uajy` (JBI UAJY) atau `jurnal-standar` (IEEE/SINTA).
-- **Struktur**: Halaman 1 langsung memuat Judul Jurnal, Blok Penulis & Afiliasi, Email, Abstrak Indonesia & Inggris, Kata Kunci, dilanjutkan langsung Bab 1 (IMRaD).
-- **Heading**: Tanpa prefix kata "BAB", menggunakan nomor seksi `1. PENDAHULUAN`, `2. METODE PENELITIAN`.
-- **Gaya Sitasi Default**: IEEE Style (`ieee.csl`, sitasi numerik `[1]`, `[2]`).
+### Output Language (`lang`) & Custom Filenames (`output_name`)
+- **Precedence**: `metadata.yml` > active preset > `en` (`locales/doc/en.yml`).
+- Set `lang: "en"` for English labels (`CHAPTER I`, `TABLE OF CONTENTS`, `REFERENCES`, `Figure`, `Table`) or `lang: "id"` for Indonesian labels (`BAB I`, `DAFTAR ISI`, `DAFTAR PUSTAKA`, `Gambar`, `Tabel`).
+- Set `output_name: "MyThesis"` in `metadata.yml` to compile `MyThesis.pdf` and `MyThesis.docx` instead of `Document.pdf` and `Document.docx`. Path separators and traversal sequences are strictly rejected.
 
 ---
 
-## 3. Aturan Penulisan Sintaks Markdown
+## 3. Next Steps
 
-1. **Heading**:
-   - Level 1: `# PENDAHULUAN` (Jangan tulis `# BAB I PENDAHULUAN`).
-   - Level 2: `## Latar Belakang` (Jangan tulis `## 1.1 Latar Belakang`).
-2. **Sitasi**:
-   - Format APA: `[@knuth1984]` $\to$ *(Knuth, 1984)*.
-   - Format IEEE: `[@knuth1984]` $\to$ *[1]*.
-3. **Gambar**:
-   - Letakkan di folder `gambar/` dan panggil via `![Keterangan Gambar](gambar/arsitektur.png)`.
-4. **Tabel**:
-   - Gunakan Pipe Table standar Markdown. Hindari karakter box-drawing Unicode (`┌`, `─`, `│`).
-5. **Rumus Matematika**:
-   - Inline: `$f(x) = wx + b$`.
-   - Display: `$$MSE = \frac{1}{n}\sum_{i=1}^n (y_i - \hat{y}_i)^2$$`.
-
----
-
-## 4. Indeks Dokumentasi Lanjutan
-
-- [Direktori Preset Kampus](docs/campus-guide.md) — Panduan spesifikasi 14 format perguruan tinggi dan jurnal.
-- [Skema Metadata](docs/metadata-schema.md) — Konfigurasi lengkap atribut `metadata.yml`.
-- [Skema Preset](docs/preset-schema.md) — Cara membuat atau memodifikasi file konfigurasi preset `presets/*.yml`.
-- [Prompt AI Engineering](docs/prompt.md) — Panduan instruksi sistem untuk AI Agent.
-- [Lembar Contekan Sintaks](docs/syntax-cheatsheet.md) — Format tabel, gambar, rumus, dan sitasi.
-- [Pemecahan Masalah](docs/troubleshooting.md) — Solusi kesalahan dependensi, font, dan kompilasi.
+- [Preset Guide](docs/preset-guide.md) — Compare all 18 global & Indonesian presets or scan a guideline PDF.
+- [Metadata Schema](docs/metadata-schema.md) — Every supported `metadata.yml` field and opt-in block.
+- [AI Authoring & Humanizer Prompt](docs/prompt.md) — 4-pass anti-AI-slop academic writing protocol for AI agents.
+- [Markdown Syntax Cheatsheet](docs/syntax-cheatsheet.md) — Citations, tables, figures, equations, and cross-engine tips.
+- [Troubleshooting](docs/troubleshooting.md) — Toolchain, font, LibreOffice, Windows `PATH`, and MCP diagnostics.
+- [Migrating from `laporan-generator`](docs/migrations/from-laporan-generator.md) — Upgrade checklist for `v4.x` projects.

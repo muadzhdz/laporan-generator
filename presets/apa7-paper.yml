@@ -1,0 +1,31 @@
+# Preset: APA 7th Edition Manuscript
+preset_id: "apa7-paper"
+name: "APA 7th Edition Manuscript"
+description: "Starter APA 7th Edition academic manuscript with 1-inch (2.54cm) margins, 12pt serif typography, double-spaced paragraphs, and APA author-date citations."
+lang: "en"
+doc_type: "thesis"
+
+# Page Margins (APA 7th: 1 in all around)
+margin_top: 2.54cm
+margin_bottom: 2.54cm
+margin_left: 2.54cm
+margin_right: 2.54cm
+
+# Typography (Double-spaced leading ~1.0em, 0.5 in = 1.27cm indent)
+font_family: "Libertinus Serif"
+font_size: 12pt
+line_spacing: 1.0em
+first_line_indent: 1.27cm
+
+# Heading Numbering
+heading_chapter_prefix: ""
+heading_chapter_num_format: "arabic"
+heading_sub_dot: false
+heading_subsub_dot: false
+
+# Citations & Cover
+citation_style: "apa"
+csl: "apa.csl"
+cover_show: true
+cover_show_lecturer: true
+cover_logo_width: 3.5cm

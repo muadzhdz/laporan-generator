@@ -1,0 +1,30 @@
+# Preset: IEEE Conference / Journal Paper (IMRaD)
+preset_id: "ieee-paper"
+name: "IEEE Research Paper (IMRaD)"
+description: "Starter IEEE-style research manuscript with single-header page 1 (title, authors, affiliations, abstract), compact margins, numbered sections, and IEEE numeric citations."
+lang: "en"
+doc_type: "journal"
+
+# Page Margins (Compact IEEE-style geometry)
+margin_top: 1.9cm
+margin_bottom: 2.54cm
+margin_left: 1.9cm
+margin_right: 1.9cm
+
+# Typography
+font_family: "Libertinus Serif"
+font_size: 10pt
+line_spacing: 0.55em
+first_line_indent: 0.6cm
+
+# Heading Numbering
+heading_chapter_prefix: ""
+heading_chapter_num_format: "arabic"
+heading_sub_dot: true
+heading_subsub_dot: false
+
+# Citations & Cover
+citation_style: "ieee"
+csl: "ieee.csl"
+cover_show: false
+cover_show_lecturer: false

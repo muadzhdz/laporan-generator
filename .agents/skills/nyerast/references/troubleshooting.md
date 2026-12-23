@@ -1,141 +1,145 @@
-# Panduan Penanganan Masalah (Troubleshooting)
+# Troubleshooting Guide
 
-Dokumen ini berisi daftar masalah umum, kode kesalahan, dan solusi langkah-demi-langkah saat menjalankan **Laporan Generator**.
+Common issues, diagnostic messages, and fixes when running **Nyerast**.
 
 ---
 
-## 1. ImageMagick Security Policy Error
+## 1. Invalid `output_name` Rejected
 
-### Gejala Error:
+### Symptom
+```text
+Error: Invalid output_name '../escape': path separators, traversal sequences, colons, and control characters are not allowed.
+```
+
+### Cause
+`metadata.yml` sets `output_name` to a path containing `/`, `\`, `..`, `:`, control characters, `.`, or an empty stem.
+
+### Fix
+Use a plain filename stem (no directory path or extension):
+```yaml
+output_name: "MyThesis"
+```
+Nyerast will generate `MyThesis.pdf`, `MyThesis.docx`, and `dist/MyThesis-Bundle.zip`.
+
+---
+
+## 2. Missing Toolchain Binaries (`pandoc`, `typst`, `python`, `magick`)
+
+### Symptom
+```text
+[ERROR] Missing required dependency: pandoc / typst
+```
+
+### Fix
+1. Run `nyerast doctor` to inspect detected binary paths and versions.
+2. Run `nyerast setup` (Linux/macOS/Windows) or install dependencies via Nix (`nix develop`) / Homebrew (`brew install pandoc typst imagemagick poppler`).
+3. **Windows `PATH`**: After running `scripts/setup-deps.ps1`, open a fresh terminal session so updated `PATH` entries take effect.
+
+---
+
+## 3. ImageMagick Security Policy Error (Linux)
+
+### Symptom
 ```text
 convert-im6.q16: attempt to perform an operation not allowed by the security policy 'PDF'
 ```
 
-### Penyebab:
-Kebijakan keamanan default ImageMagick pada beberapa distribusi Linux (seperti Ubuntu/Debian) membatasi pemrosesan berkas PDF/PNG untuk mencegah kerentanan keamanan.
-
-### Solusi:
-1. Buka file kebijakan ImageMagick dengan hak akses sudo:
-   ```bash
-   sudo nano /etc/ImageMagick-6/policy.xml
-   # atau untuk ImageMagick 7:
-   sudo nano /etc/ImageMagick-7/policy.xml
-   ```
-2. Cari baris berikut:
-   ```xml
-   <policy domain="coder" rights="none" pattern="PDF" />
-   ```
-3. Ubah `rights="none"` menjadi `rights="read|write"`:
+### Fix
+1. Edit `/etc/ImageMagick-6/policy.xml` (or `/etc/ImageMagick-7/policy.xml`):
    ```xml
    <policy domain="coder" rights="read|write" pattern="PDF" />
    ```
-4. Simpan file (`Ctrl+O`, `Enter`) lalu keluar (`Ctrl+X`).
+2. Save and re-run `nyerast build`.
 
 ---
 
-## 2. Font Tidak Ditemukan (Missing Font)
+## 4. Missing Font Warning in Typst
 
-### Gejala Error:
+### Symptom
 ```text
-warning: font 'Nimbus Serif' not found, falling back to default
-warning: failed to resolve font 'Times New Roman'
+warning: font 'Times New Roman' not found, falling back to default
 ```
 
-### Penyebab:
-Font yang disebutkan di dalam `template.typ` tidak tersedia. Typst hanya memakai font yang dibundel di binary-nya (termasuk Libertinus Serif dan DejaVu Sans Mono) plus font yang terinstall di sistem.
+### Cause
+Typst only resolves fonts bundled inside its binary (`Libertinus Serif`, `DejaVu Sans Mono`, `New Computer Modern`) plus fonts installed on the host OS.
 
-### Solusi:
-1. Gunakan font bawaan Typst: `Libertinus Serif`, `DejaVu Sans Mono`, atau `New Computer Modern`.
-2. Jika ingin font sistem lain, pastikan font tersebut sudah terinstall di OS/container.
-3. Cek daftar font yang tersedia:
-   ```bash
-   typst fonts
-   ```
+### Fix
+- Keep `font_family: "Libertinus Serif"` in your preset for portable Times-like academic typography, or install the custom font on your OS and confirm with `typst fonts`.
 
 ---
 
-## 3. Syntax Error Raw Typst di cover.md
+## 5. Raw Typst Syntax Error in `cover.md`
 
-### Gejala Error:
+### Symptom
 ```text
 error: expected `)`, found `]`
-  ┌─ cover.md:5:1
+  ┌─ cover.md:12:1
 ```
 
-### Penyebab:
-Blok raw Typst di dalam `cover.md` (diapit ``` ```typst ```) memiliki kesalahan sintaks. Contoh yang sering terjadi: `block(align: center)` (tidak valid di Typst, gunakan `align(center)[block(...)]`) atau `ns.first()` (dihapus sejak Typst 0.13, gunakan `ns.at(0)`).
-
-### Solusi:
-Periksa pesan error Typst yang menyebutkan posisi baris, lalu perbaiki blok raw di `cover.md` atau konstruksi template di `template.typ`.
+### Fix
+Inspect the ````{=typst}` block inside `cover.md`. Ensure it matches the current Nyerast template variables (`#toc-title`, `#lof-title`, `#lot-title`, `opt-list-of-figures`, `opt-list-of-tables`). Note that Typst 0.13+ removed `ns.first()` in favor of `ns.at(0)`.
 
 ---
 
-## 4. Citasi "Undefined Reference"
+## 6. Undefined Citation Warning
 
-### Gejala Error:
+### Symptom
 ```text
 [WARNING] Citeproc: citation 'he2016deep' not found
 ```
 
-### Penyebab:
-Di dalam Markdown, sintaks sitasi tidak dikenali atau citekey tidak ada di `references.bib`.
-
-### Solusi:
-Gunakan sintaks sitasi Pandoc `[@citekey]` atau `@citekey` di file Markdown:
-- **Salah**: `Menurut \cite{he2016deep}...`
-- **Benar**: `Menurut [@he2016deep]...`
+### Fix
+- Use Pandoc syntax `[@he2016deep]` (not LaTeX `\cite{he2016deep}`).
+- Ensure the exact citekey exists in `references.bib` (run `nyerast doctor` to list all missing and orphan keys).
 
 ---
 
-## 5. Permission Denied pada Laporan.pdf (Docker Volume)
+## 7. Writing-Pattern Heuristic Score Exceeds Threshold
 
-### Gejala Error:
+### Symptom
 ```text
-cannot create Laporan.pdf: Permission denied
+FAIL: Max writing-pattern score (28) exceeds strict threshold (15)
 ```
 
-### Penyebab:
-Container Docker dijalankan sebagai user `root` sehingga menghalangi user lokal untuk mengubah atau menghapus file output.
+### Cause
+`nyerast audit --strict` flagged low sentence-length variance, repetitive phrasing, or high-frequency cliché patterns. This heuristic is **not** an AI detector or authorship proof.
 
-### Solusi:
-Gunakan perintah `docker compose` yang sudah dikonfigurasi dengan variabel `UID/GID` lokal:
-```bash
-docker compose run --rm laporan-generator
-```
-*(File `docker-compose.yml` pada project ini secara otomatis memetakan `user: "${UID:-1000}:${GID:-1000}"`)*.
+### Fix
+1. Run `nyerast audit --json` to inspect flagged phrases and per-file `pattern_score`.
+2. Vary sentence length naturally and replace vague filler phrases with concrete data, mechanisms, or citations (see [docs/prompt.md](prompt.md)).
 
 ---
 
-## 6. Skor Heuristik Pola Tulisan Melebihi Ambang
+## 8. Crossref DOI Verification Timeout or Offline Mode
 
-### Gejala Error:
+### Symptom
 ```text
-GAGAL: Skor pola tulisan (32) melebihi ambang 15
+[WARN] Invalid DOI or unreachable server (HTTP 404 / Timeout)
 ```
 
-### Penyebab:
-Heuristik menemukan variasi panjang kalimat yang rendah, keragaman kosakata terbatas, atau frasa yang berulang. Skor ini bukan probabilitas penggunaan AI dan tidak dapat menentukan siapa yang menulis teks.
-
-### Solusi:
-1. Jalankan `laporan audit` untuk melihat metrik pola tulisan per bab dan frasa berulang yang terdeteksi.
-2. Variasikan ritme kalimat: gabungkan kalimat pendek dan kalimat majemuk bertingkat secara alami.
-3. Hilangkan seluruh frasa pembuka klise; ganti dengan fakta empiris, data kuantitatif, atau observasi teknis langsung.
-
----
-
-## 7. Verifikasi DOI CrossRef Timeout atau Gagal
-
-### Gejala Error:
-```text
-[WARN] DOI tidak valid atau server tidak merespons (HTTP 404 / Timeout)
-```
-
-### Penyebab:
-Koneksi internet bermasalah atau format DOI pada berkas `references.bib` salah (misalnya terdapat URL lengkap `https://doi.org/...` di dalam field `doi = { ... }`).
-
-### Solusi:
-1. Pastikan field `doi` hanya berisi identitas murni, contoh: `doi = {10.1109/CVPR.2016.90}` (tanpa prefix `https://doi.org/`).
-2. Untuk pengujian luring tanpa koneksi internet, gunakan flag `--offline`:
-   ```bash
-   ./laporan citations verify --offline
+### Fix
+1. Store bare DOIs in `references.bib` (`doi = {10.1109/CVPR.2016.90}` without `https://doi.org/`).
+2. In air-gapped or offline environments, run:
+   ```sh
+   nyerast citations verify --offline
    ```
+
+---
+
+## 9. MCP Server Connection Issues (`nyerast mcp`)
+
+### Fix
+1. Verify Node.js 18+ is on your default `PATH`.
+2. Re-sync host configurations with `npx nyerast sync-hosts`.
+3. Remove legacy `laporan-generator` MCP registrations cleanly via `npx nyerast uninstall` before re-running `npx nyerast sync-hosts`.
+4. Confirm `nyerast mcp` writes only JSON-RPC 2.0 frames to `stdout` (any manual test can pipe an `initialize` request over stdio or run `node tests/test_mcp.js`).
+
+---
+
+## 10. Customizing Bundled Templates Locally
+
+Thin workspaces created by `nyerast init` do not copy `template.typ` or `docx.lua`. To customize them locally without overwriting your chapters or `metadata.yml`, run:
+
+```sh
+nyerast init . --eject-template
+```

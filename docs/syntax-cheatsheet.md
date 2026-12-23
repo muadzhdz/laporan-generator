@@ -1,122 +1,118 @@
-# Cheatsheet Sintaks Markdown Akademik
+# Academic Markdown Syntax Cheatsheet
 
-Panduan referensi cepat sintaks Markdown yang kompatibel dan teruji untuk pipeline **Laporan Generator** (Typst PDF dan Microsoft Word DOCX).
-
----
-
-## 1. Sitasi & Bibliografi (BibTeX APA & IEEE)
-
-Daftar pustaka dikelola melalui `references.bib`. Format sitasi dipilih otomatis berdasarkan preset atau opsi `csl` (`apa.csl` untuk skripsi, `ieee.csl` untuk jurnal):
-
-| Sintaks Markdown | Hasil Tipografi (APA) | Hasil Tipografi (IEEE) | Keterangan |
-|---|---|---|---|
-| `[@knuth1984texbook]` | (Knuth, 1984) | [1] | Sitasi tanda kurung / numerik standar |
-| `@knuth1984texbook menyatakan bahwa...` | Knuth (1984) menyatakan... | [1] menyatakan bahwa... | Sitasi naratif dalam kalimat |
-| `[-@knuth1984texbook]` | (1984) | [1] | Hanya tahun penerbitan |
-| `[@apa2020manual, hal. 45]` | (APA, 2020, hal. 45) | [2, p. 45] | Sitasi dengan nomor halaman |
-| `[@apa2020manual; @pandoc2024]` | (APA, 2020; Pandoc, 2024) | [2], [3] | Multi-sitasi sekaligus |
+Quick reference for Markdown syntax verified across **Nyerast's dual-engine pipeline** (Typst PDF and Pandoc/OpenXML DOCX).
 
 ---
 
-## 2. Struktur Heading & Penomoran Bab
+## 1. Citations & Bibliography (BibTeX — APA & IEEE)
 
-Gunakan heading Markdown tanpa menyisipkan angka manual. Engine Typst dan Lua filter DOCX akan menomori sub-bab secara otomatis:
+Store entries in `references.bib` (use `nyerast_citations` via MCP to fetch real Crossref BibTeX). The citation format follows your active preset or `csl` (`apa.csl` or `ieee.csl`):
+
+| Markdown Syntax | Rendered Output (APA) | Rendered Output (IEEE) | Usage |
+| :--- | :--- | :--- | :--- |
+| `[@knuth1984texbook]` | (Knuth, 1984) | [1] | Standard parenthetical / numeric citation |
+| `@knuth1984texbook shows that...` | Knuth (1984) shows that... | [1] shows that... | Narrative in-sentence citation |
+| `[-@knuth1984texbook]` | (1984) | [1] | Year-only suppression |
+| `[@apa2020manual, p. 45]` | (APA, 2020, p. 45) | [2, p. 45] | Citation with page locator |
+| `[@apa2020manual; @pandoc2024]` | (APA, 2020; Pandoc, 2024) | [2], [3] | Multiple citations |
+
+---
+
+## 2. Headings & Automatic Numbering
+
+Never type manual chapter or section numbers. Typst and `docx.lua` number headings automatically based on your active preset and locale (`CHAPTER I` / `BAB I` / `1.`):
 
 ```markdown
-# PENDAHULUAN
-Heading Level 1 akan menjadi "BAB I PENDAHULUAN" secara otomatis.
+# INTRODUCTION
+Level 1 becomes "CHAPTER I INTRODUCTION" (en), "BAB I INTRODUCTION" (id), or "1. INTRODUCTION" (journal).
 
-## Latar Belakang
-Heading Level 2 akan menjadi "1.1 Latar Belakang".
+## Problem Background
+Level 2 becomes "1.1 Problem Background" (or "1.1." when heading_sub_dot: true).
 
-### Identifikasi Masalah
-Heading Level 3 akan menjadi "1.1.1 Identifikasi Masalah".
+### Threat Model
+Level 3 becomes "1.1.1 Threat Model".
 
-# KATA PENGANTAR {-}
-Gunakan atribut `{-}` atau `{.unnumbered}` untuk bagian front-matter tanpa nomor bab.
+# PREFACE {-}
+Append `{-}` or `{.unnumbered}` for unnumbered front-matter headings.
 ```
 
 ---
 
-## 3. Gambar & Diagram
+## 3. Figures & Images
 
-Letakkan berkas gambar di dalam folder `gambar/`:
+Place local images in `images/` (legacy `gambar/` is also supported) and reference existing files on disk:
 
 ```markdown
-![Arsitektur Sistem Multi-Engine](gambar/arsitektur.png){#fig:arsitektur width=80%}
+![Dual-Engine Publishing Architecture](images/architecture.png){#fig:arch width=80%}
 ```
 
-* **Penomoran Otomatis**: Menjadi `Gambar 1.1: Arsitektur Sistem Multi-Engine` (indeks bab otomatis).
-* **Format yang Didukung**: `.png`, `.jpg`, `.jpeg`, `.webp`.
-* **Transparansi Alpha**: Script `build.sh` otomatis menormalkan saluran alpha PNG agar optimal di Typst.
+- **Localized Automatic Numbering**: Renders as `Figure 1.1: ...` (`lang: "en"`) or `Gambar 1.1: ...` (`lang: "id"`).
+- **Supported Formats**: `.png`, `.jpg`, `.jpeg`, `.webp`.
+- **Alpha Channel Normalization**: `lib/build.js` flattens transparent PNGs automatically via ImageMagick when available.
 
 ---
 
-## 4. Tabel Formal Akademik
+## 4. Formal Tables
 
-Gunakan format Pipe Table standar Pandoc:
+Use standard Pandoc pipe tables with a caption prefixed by `:`:
 
 ```markdown
-: Ringkasan Pengujian Kompatibilitas {#tbl:pengujian}
+: Cross-Platform Support Matrix {#tbl:platforms}
 
-| Platform | Versi Minimum | Status Dukungan |
-|:---|:---:|:---|
-| Linux (Ubuntu/Debian) | 20.04 LTS | Didukung Penuh (Nix / Native) |
-| macOS | Monterey 12+ | Didukung Penuh (Apple Silicon & Intel) |
-| Windows | 10 / 11 | Didukung Penuh (PowerShell native) |
+| Platform | Minimum Version | Support Status |
+| :--- | :---: | :--- |
+| Linux (Ubuntu / NixOS) | 20.04 LTS | Full (Nix flake or native) |
+| macOS | Monterey 12+ | Full (Apple Silicon & Intel) |
+| Windows | 10 / 11 | Full (Pure Node.js CLI) |
 ```
 
-* Judul tabel diletakkan di atas dengan awalan titik dua `:`.
-* Menjadi `Tabel 1.1: Ringkasan Pengujian Kompatibilitas` secara otomatis.
+Captions automatically receive localized prefixes (`Table 1.1:` in `en`, `Tabel 1.1:` in `id`).
 
 ---
 
-## 5. Persamaan Matematika (LaTeX Math)
+## 5. Mathematical Equations (LaTeX Math)
 
-* **Persamaan Inline**:
+- **Inline Math**:
   ```markdown
-  Nilai fungsi aktivasi dihitung dengan formula $f(x) = \frac{1}{1 + e^{-x}}$.
+  The sigmoid activation is defined as $f(x) = \frac{1}{1 + e^{-x}}$.
   ```
-* **Persamaan Blok (Display Math)**:
+- **Display Math** (numbered automatically per chapter, e.g., `(1.1)`):
   ```markdown
   $$
-  MSE = \frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2
+  \text{MSE} = \frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2
   $$
   ```
-  Persamaan blok secara otomatis diberi nomor indeks bab, misalnya `(1.1)`.
+- **Currency Symbols**: Escape literal dollar signs (`\$100` or `USD 100`) so Pandoc does not treat them as math delimiters.
 
 ---
 
-## 6. Blok Kode & Listing
+## 6. Code Blocks
 
-```markdown
+````markdown
 ```python
-def hitung_akurasi(y_true, y_pred):
+def compute_accuracy(y_true, y_pred):
     return sum(t == p for t, p in zip(y_true, y_pred)) / len(y_true)
 ```
+````
+
+Typst styles fenced code blocks in `DejaVu Sans Mono` with a subtle gray fill.
+
+---
+
+## 7. Blockquotes & Footnotes
+
+```markdown
+> "Premature optimization is the root of all evil."
+
+Pandoc supports more than 40 markup and document formats.[^pandoc_note]
+
+[^pandoc_note]: Created and maintained by John MacFarlane.
 ```
 
-Typst akan membungkus blok kode dalam background abu-abu terang dengan font `DejaVu Sans Mono`.
-
 ---
 
-## 7. Catatan Kaki & Kutipan Langsung
+## 8. Cross-Engine Reliability Rules
 
-* **Kutipan Blok (Blockquote)**:
-  ```markdown
-  > "Rekayasa perangkat lunak bukan sekadar menulis kode, melainkan membangun sistem yang dapat diandalkan dan dipelihara dalam jangka panjang."
-  ```
-* **Catatan Kaki (*Footnotes*)**:
-  ```markdown
-  Laporan ini menggunakan Pandoc[^pandoc_note] sebagai compiler dokumen universal.
-
-  [^pandoc_note]: Pandoc dikembangkan oleh John MacFarlane dan mendukung lebih dari 40 format dokumen.
-  ```
-
----
-
-## 8. Tips Kompatibilitas Lintas Engine
-
-1. **Hindari Karakter Box-Drawing**: Jangan menggunakan karakter seperti `├──`, `└──`, atau `│` di dalam teks biasa; gunakan list Markdown (`-` atau `*`) atau blok kode monospace.
-2. **Jangan Mengetik Angka Bab Manual**: Jangan menulis `## 1.1 Latar Belakang` karena akan menghasilkan penomoran ganda `1.1 1.1 Latar Belakang`.
-3. **Nama File Gambar Tanpa Spasi**: Gunakan tanda hubung (`diagram-alur.png`) alih-alih spasi (`diagram alur.png`).
+1. **Avoid Unicode Box-Drawing Characters**: Never use `├──`, `└──`, `│`, `┌`, `┐` in prose (flagged by `nyerast doctor`). Use Markdown lists or ASCII `+---+` inside fenced code blocks.
+2. **Avoid Spaces in Image Filenames**: Use hyphens (`pipeline-diagram.png`) rather than spaces (`pipeline diagram.png`).
+3. **Flexible Chapter Naming**: Place chapters in `chapters/` with naturally sortable filenames (`chapter1-introduction.md`, `section1-intro.md`, or legacy `bab1-pendahuluan.md`).

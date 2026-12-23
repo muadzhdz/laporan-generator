@@ -1,0 +1,25 @@
+---
+title: "Single-Source Academic Publishing: Evaluating Typst and OpenXML Parity for Research Manuscripts"
+doc_type: "journal"
+preset: "ieee-paper"
+lang: "en"
+citation_style: "ieee"
+csl: "ieee.csl"
+author:
+  - name: "Elena Vance"
+    affiliation: "School of Computing, Northbridge Institute of Technology"
+    email: "e.vance@northbridge.example.edu"
+  - name: "Marcus Thorne"
+    affiliation: "School of Computing, Northbridge Institute of Technology"
+    email: "m.thorne@northbridge.example.edu"
+institution: "Northbridge Institute of Technology"
+faculty: "School of Computing"
+department: "Computer Science"
+year: "2026"
+date: "October 2026"
+list_of_figures: false
+list_of_tables: false
+abstract_en: |
+  Research teams often draft manuscripts in Markdown or LaTeX while collaborators require Microsoft Word files for tracked review. This paper evaluates a zero-dependency Node.js build pipeline that compiles modular Markdown into both Typst-rendered PDF and OpenXML-post-processed DOCX using shared IEEE citation rules. Benchmark tests show deterministic citation numbering, compact journal geometry, and automated pre-submission checks without duplicating source prose.
+keywords_en: ["IEEE Formatting", "Pandoc", "Typst", "OpenXML", "Scholarly Publishing"]
+...

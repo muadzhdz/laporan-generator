@@ -1,5 +1,5 @@
-name: Pertanyaan Penggunaan
-description: Ajukan pertanyaan seputar instalasi, konfigurasi metadata, preset, atau penggunaan dengan AI Agent / MCP
+name: Usage Question
+description: Ask a question about installation, metadata configuration, presets, localization, or MCP / AI agent integration
 title: "[QUESTION] "
 labels:
   - question
@@ -7,14 +7,14 @@ body:
   - type: textarea
     id: question
     attributes:
-      label: Pertanyaan
-      description: Jelaskan pertanyaan secara spesifik agar mudah dijawab.
+      label: Question
+      description: State your question clearly so maintainers can help quickly.
     validations:
       required: true
   - type: textarea
     id: context
     attributes:
-      label: Konteks & Yang Sudah Dicoba
-      description: Sebutkan OS, preset yang dipakai, bagian dokumentasi yang sudah dibaca, dan perintah yang sudah dicoba.
+      label: Context & What You Tried
+      description: Include your OS, preset, `lang` setting, documentation sections checked, and commands already run.
     validations:
       required: true

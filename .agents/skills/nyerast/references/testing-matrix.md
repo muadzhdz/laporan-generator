@@ -1,58 +1,78 @@
-# Matriks Verifikasi Lintas Platform
+# Cross-Platform Verification Matrix
 
-Sebelum menyatakan rilis siap, jalankan suite Linux, verifikasi PowerShell native di Windows, dan pastikan job macOS hosted runner lulus di GitHub Actions. Catat OS, versi Node.js/Python/Pandoc/Typst, perintah, hasil, dan log kegagalan.
+Before cutting a release or merging a PR to `main`, run the Linux verification suite, confirm Windows PowerShell parity, and confirm the macOS hosted runner passes in GitHub Actions. Record OS versions, toolchain versions (Node.js, Python, Pandoc, Typst), commands, and failure logs.
 
-## Linux dengan Nix
+---
 
-```bash
-nix develop --command bash -lc './test.sh'
+## 1. Linux (Recommended via Nix Flake)
+
+```sh
+# Fast unit checks (no Pandoc/Typst required)
 python3 scripts/test_scripts.py
-node tests/test_mcp.js
+python3 scripts/validate-preset.py --all
+node tests/test_engine.js
+
+# Full verification suite (Pandoc, Typst, ImageMagick, LibreOffice, Poppler)
+nix develop --command bash -lc './test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'
+
+# Inspect npm tarball contents
+npm pack --dry-run
 ```
 
-## Windows PowerShell
+---
 
-Jalankan dari root checkout pada PowerShell 7 atau Windows PowerShell 5.1. Jika dependensi belum ada, installer memakai winget atau binary portable dan memerlukan akses unduh.
+## 2. Windows (PowerShell 7 / Windows PowerShell 5.1)
+
+Run from the repository root. If Pandoc/Typst/ImageMagick are missing, `scripts/setup-deps.ps1` installs portable or winget binaries:
 
 ```powershell
 .\scripts\setup-deps.ps1 -Force
-node --check bin/laporan-generator.js
+node --check bin/nyerast.js
+node --check lib/build.js
+node --check lib/preset.js
 node --check lib/mcp.js
-node --check tests/test_mcp.js
+node tests/test_engine.js
 python scripts/test_scripts.py
-.\laporan.ps1 preset validate
-node tests/test_mcp.js
-$project = Join-Path $env:TEMP ("laporan-smoke-" + [guid]::NewGuid())
-node bin/laporan-generator.js init $project --preset standard
+node bin/nyerast.js preset validate
+if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "Preset validation failed: $LASTEXITCODE" }
+
+$project = Join-Path $env:TEMP ("nyerast-smoke-" + [guid]::NewGuid())
+node bin/nyerast.js init $project --preset standard
 if ($LASTEXITCODE -ne 0) { throw "Project initialization failed: $LASTEXITCODE" }
-Push-Location $project
 try {
-  .\laporan.ps1 build
+  node bin/nyerast.js build $project
   if ($LASTEXITCODE -ne 0) { throw "PDF/DOCX build failed: $LASTEXITCODE" }
-  if (-not (Test-Path Laporan.pdf) -or -not (Test-Path Laporan.docx)) { throw "Build outputs are missing" }
+  if (-not (Test-Path (Join-Path $project "Document.pdf")) -or -not (Test-Path (Join-Path $project "Document.docx"))) {
+    throw "Build outputs are missing"
+  }
 } finally {
-  Pop-Location
+  Remove-Item $project -Recurse -Force -ErrorAction SilentlyContinue
 }
+
+node tests/test_mcp.js
 ```
 
-Pastikan folder `chapters` pada proyek uji tidak berisi perubahan yang perlu disimpan; `build` menulis `Laporan.pdf` dan `Laporan.docx` ke direktori proyek.
+---
 
-## macOS
+## 3. macOS
 
-GitHub Actions menjalankan verifikasi pada runner macOS hosted. Untuk menjalankan lokal:
+GitHub Actions executes `macos-validation` on `macos-latest`. To run locally:
 
-```bash
+```sh
 brew install pandoc typst imagemagick poppler lua
 ./test.sh
+node tests/test_engine.js
 python3 scripts/test_scripts.py
 node tests/test_mcp.js
 ./examples/build_examples.sh
 ```
 
-## Kriteria Lulus
+---
 
-- Suite Linux lengkap lulus dan seluruh contoh dapat dibangun.
-- PowerShell dapat menjalankan validasi preset dan MCP integration test dengan build PDF/DOCX sukses.
-- Job macOS hosted runner lulus; ini menutup ketiadaan Mac lokal.
-- Tidak ada versi API/kontrak yang berbeda antara paket, CLI, dokumentasi, dan tes.
-- Kegagalan eksternal (unduhan, registry, atau layanan DOI) dicatat terpisah dan tidak dianggap lulus.
+## 4. Release Pass Criteria
+
+- Full Linux Nix suite (`./test.sh`, `test_engine.js`, `test_mcp.js`, `test_scripts.py`, `validate-preset.py --all`, and all 5 example builds in `examples/build_examples.sh`) passes 100%.
+- Windows PowerShell parity job validates presets, runs unit and MCP integration tests, and builds `Document.pdf` + `Document.docx`.
+- macOS hosted runner job passes 100%.
+- `npm pack --dry-run` includes `bin/`, `lib/`, `scripts/`, `locales/`, `presets/`, `templates/default/`, `completions/`, `docs/`, and `.agents/skills/nyerast/` with zero stale mirrors or private coursework.
+- External transient network failures (Crossref DOI lookups or package registries) are logged separately and never treated as passing.

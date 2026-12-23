@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_scripts.py: Automated unit tests for Laporan Generator Python helper scripts."""
+"""test_scripts.py: Automated unit tests for Nyerast Python helper scripts."""
 
 import json
 import os
@@ -751,11 +751,238 @@ class TestReleaseAndManifestAlignment(unittest.TestCase):
             wf = f.read()
         self.assertIn("softprops/action-gh-release@v2", wf)
         self.assertNotIn("softprops/action-gh-release@v1", wf)
-        self.assertNotIn("examples/Laporan-Akademik-Example.pdf", wf)
+        self.assertIn("actions/checkout@v7", wf)
+        self.assertIn("actions/setup-node@v7", wf)
+        self.assertIn("actions/setup-python@v7", wf)
+        self.assertNotIn("actions/checkout@v4", wf)
+        self.assertNotIn("actions/setup-node@v4", wf)
+        self.assertNotIn("actions/setup-python@v5", wf)
+        self.assertNotIn("laporan.ps1", wf)
+        self.assertNotIn("bin/laporan-generator.js", wf)
+        self.assertNotIn("./build.sh", wf)
+        self.assertNotIn("./build-docx.sh", wf)
+        self.assertNotIn("Laporan.pdf", wf)
+        self.assertNotIn("npm install -g laporan-generator", wf)
+        self.assertIn("node bin/nyerast.js", wf)
+        self.assertIn("Document.pdf", wf)
+        self.assertIn("Document.docx", wf)
+        self.assertIn("sample-thesis-en-", wf)
+        self.assertIn("sample-ieee-en-", wf)
         self.assertIn("sample-skripsi-", wf)
         self.assertIn("sample-makalah-", wf)
         self.assertIn("sample-jurnal-ieee-", wf)
-        self.assertIn("npm install -g laporan-generator", wf)
+        self.assertIn("npm install -g nyerast", wf)
+
+        build_wf_path = os.path.join(ROOT_DIR, ".github", "workflows", "build.yml")
+        with open(build_wf_path, "r", encoding="utf-8") as f:
+            build_wf = f.read()
+        self.assertIn("actions/checkout@v7", build_wf)
+        self.assertIn("actions/setup-node@v7", build_wf)
+        self.assertIn("actions/setup-python@v7", build_wf)
+        self.assertIn("actions/upload-artifact@v7", build_wf)
+        self.assertNotIn("actions/checkout@v4", build_wf)
+        self.assertNotIn("actions/setup-node@v4", build_wf)
+        self.assertNotIn("actions/setup-python@v5", build_wf)
+        self.assertNotIn("actions/upload-artifact@v4", build_wf)
+
+    def test_global_presets_schema_and_flagship_indonesian_presets(self):
+        validate_mod = validate_preset
+        presets_dir = os.path.join(ROOT_DIR, "presets")
+
+        global_presets = ["academic-standard", "thesis", "ieee-paper", "apa7-paper"]
+        for pid in global_presets:
+            pfile = os.path.join(presets_dir, f"{pid}.yml")
+            self.assertTrue(os.path.isfile(pfile), f"Missing global preset: {pid}.yml")
+            errs = validate_mod.validate_preset_file(pfile)
+            self.assertEqual(errs, [], f"Validation errors in {pid}.yml: {errs}")
+            data = validate_mod.parse_simple_yaml(pfile)
+            self.assertEqual(data.get("lang"), "en", f"{pid}.yml must explicitly set lang: en")
+
+        ieee_data = validate_mod.parse_simple_yaml(os.path.join(presets_dir, "ieee-paper.yml"))
+        self.assertEqual(ieee_data.get("doc_type"), "journal")
+        self.assertEqual(ieee_data.get("citation_style"), "ieee")
+        self.assertEqual(ieee_data.get("csl"), "ieee.csl")
+
+        apa7_data = validate_mod.parse_simple_yaml(os.path.join(presets_dir, "apa7-paper.yml"))
+        self.assertEqual(apa7_data.get("citation_style"), "apa")
+        self.assertEqual(apa7_data.get("csl"), "apa.csl")
+
+        flagship_expected = {
+            "ui-skripsi": {
+                "lang": "id",
+                "margin_top": "3cm",
+                "margin_bottom": "3cm",
+                "margin_left": "4cm",
+                "margin_right": "3cm",
+                "font_size": "12pt",
+                "line_spacing": "0.75em",
+                "heading_chapter_prefix": "BAB ",
+                "heading_sub_dot": "true",
+                "cover_show_lecturer": "true",
+            },
+            "itb-ta": {
+                "lang": "id",
+                "margin_top": "4cm",
+                "margin_bottom": "3cm",
+                "margin_left": "4cm",
+                "margin_right": "3cm",
+                "font_size": "12pt",
+                "line_spacing": "0.75em",
+                "heading_chapter_prefix": "BAB ",
+                "heading_sub_dot": "true",
+                "cover_show_lecturer": "false",
+            },
+            "ugm-skripsi": {
+                "lang": "id",
+                "margin_top": "4cm",
+                "margin_bottom": "3cm",
+                "margin_left": "4cm",
+                "margin_right": "3cm",
+                "font_size": "12pt",
+                "line_spacing": "0.75em",
+                "heading_chapter_prefix": "BAB ",
+                "heading_sub_dot": "true",
+                "cover_show_lecturer": "true",
+            },
+            "its-skripsi": {
+                "lang": "id",
+                "margin_top": "3cm",
+                "margin_bottom": "2.5cm",
+                "margin_left": "3cm",
+                "margin_right": "2cm",
+                "font_size": "12pt",
+                "line_spacing": "0.75em",
+                "heading_chapter_prefix": "BAB ",
+                "heading_sub_dot": "true",
+                "cover_show_lecturer": "true",
+            },
+            "ipb-ppki": {
+                "lang": "id",
+                "margin_top": "3cm",
+                "margin_bottom": "3cm",
+                "margin_left": "4cm",
+                "margin_right": "3cm",
+                "font_size": "12pt",
+                "line_spacing": "0.75em",
+                "heading_chapter_prefix": "BAB ",
+                "heading_sub_dot": "false",
+                "cover_show_lecturer": "false",
+            },
+        }
+        for pid, expected in flagship_expected.items():
+            pfile = os.path.join(presets_dir, f"{pid}.yml")
+            data = validate_mod.parse_simple_yaml(pfile)
+            for k, v in expected.items():
+                self.assertEqual(str(data.get(k)).lower(), v.lower(), f"{pid}.{k} mismatch")
+
+        with open(os.path.join(ROOT_DIR, "docs", "metadata.schema.json"), "r", encoding="utf-8") as f:
+            schema_raw = f.read()
+        schema = json.loads(schema_raw)
+        enum_vals = schema["properties"]["preset"]["enum"]
+        self.assertEqual(len(enum_vals), 18)
+        for pid in global_presets:
+            self.assertIn(pid, enum_vals)
+        for leaked in ["Judul utama", "Daftar penulis", "Nama lengkap", "Aktifkan halaman DAFTAR"]:
+            self.assertNotIn(leaked, schema_raw)
+
+        with open(os.path.join(ROOT_DIR, "docs", "preset-sources.md"), "r", encoding="utf-8") as f:
+            sources_md = f.read()
+        for pid in enum_vals:
+            self.assertIn(f"`{pid}`", sources_md)
+
+    def test_prompt_humanizer_and_english_docs_integrity(self):
+        with open(os.path.join(ROOT_DIR, "docs", "prompt.md"), "r", encoding="utf-8") as f:
+            prompt_md = f.read()
+        for required_phrase in [
+            "Pass 1",
+            "Pass 2",
+            "Pass 3",
+            "Pass 4",
+            "Voice Calibration",
+            "Checkability",
+            "Academic Soul",
+            "Rule of Three",
+            "Negative Parallelism",
+            "Synonym Cycling",
+            "Self-Critique",
+            "nyerast_init",
+            "nyerast_audit",
+            "nyerast_verify_citations",
+            "--strict",
+            "--json",
+            "pattern_score",
+            "15",
+        ]:
+            self.assertIn(required_phrase, prompt_md, f"docs/prompt.md missing '{required_phrase}'")
+
+        mig_path = os.path.join(ROOT_DIR, "docs", "migrations", "from-laporan-generator.md")
+        self.assertTrue(os.path.isfile(mig_path), "docs/migrations/from-laporan-generator.md missing")
+        with open(mig_path, "r", encoding="utf-8") as f:
+            mig_md = f.read()
+        for token in ["output_name", "lang", "--eject-template", "nyerast_build"]:
+            self.assertIn(token, mig_md)
+
+        active_docs = [
+            "README.md",
+            "GETTING-STARTED.md",
+            "CONTRIBUTING.md",
+            "AGENTS.md",
+            "docs/preset-guide.md",
+            "docs/preset-schema.md",
+            "docs/preset-sources.md",
+            "docs/metadata-schema.md",
+            "docs/template-guide.md",
+            "docs/syntax-cheatsheet.md",
+            "docs/testing-matrix.md",
+            "docs/troubleshooting.md",
+            "docs/npm-publishing.md",
+            "docs/prompt.md",
+            ".agents/skills/nyerast/SKILL.md",
+            ".agents/workflows/nyerast.md",
+            ".github/ISSUE_TEMPLATE/bug_report.yml",
+            ".github/ISSUE_TEMPLATE/preset_request.yml",
+            ".github/ISSUE_TEMPLATE/feature_request.yml",
+            ".github/ISSUE_TEMPLATE/question.yml",
+        ]
+        legacy_patterns = [
+            "./laporan ",
+            "laporan.ps1",
+            "bin/laporan-generator.js",
+            "build-docx.sh",
+            "laporan_init",
+            "laporan_build",
+            "laporan_doctor",
+            "laporan_audit",
+        ]
+        indonesian_headings = [
+            "# Panduan",
+            "## Mulai cepat",
+            "## Alur Kontribusi",
+            "# Spesifikasi",
+            "# Sumber dan Cakupan",
+            "# Cheatsheet",
+            "# Matriks Verifikasi",
+            "# Rilis ke npm",
+            "## PROTOKOL EKSEKUSI",
+        ]
+        for rel in active_docs:
+            full = os.path.join(ROOT_DIR, rel)
+            self.assertTrue(os.path.isfile(full), f"Missing active doc: {rel}")
+            with open(full, "r", encoding="utf-8") as f:
+                content = f.read()
+            for pat in legacy_patterns:
+                self.assertNotIn(pat, content, f"Legacy command '{pat}' found in {rel}")
+            for ih in indonesian_headings:
+                self.assertNotIn(ih, content, f"Untranslated heading '{ih}' found in {rel}")
+
+        self.assertFalse(os.path.exists(os.path.join(ROOT_DIR, "docs", "campus-guide.md")))
+        self.assertFalse(os.path.exists(os.path.join(ROOT_DIR, ".github", "ISSUE_TEMPLATE", "campus_preset.yml")))
+        self.assertFalse(
+            os.path.exists(os.path.join(ROOT_DIR, ".agents", "skills", "nyerast", "references", "campus-guide.md"))
+        )
+        self.assertTrue(
+            os.path.isfile(os.path.join(ROOT_DIR, ".agents", "skills", "nyerast", "references", "preset-guide.md"))
+        )
 
 
 if __name__ == "__main__":

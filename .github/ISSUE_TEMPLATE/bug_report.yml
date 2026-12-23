@@ -1,5 +1,5 @@
 name: Bug Report
-description: Laporkan error atau perilaku tidak sesuai pada CLI, MCP server, atau pipeline build PDF/DOCX
+description: Report an error or unexpected behavior in the Nyerast CLI, MCP server, or PDF/DOCX build pipeline
 title: "[BUG] "
 labels:
   - bug
@@ -7,26 +7,26 @@ body:
   - type: textarea
     id: description
     attributes:
-      label: Deskripsi Singkat Bug
-      description: Jelaskan masalah yang terjadi dan apa perilaku yang diharapkan.
-      placeholder: Saat menjalankan `laporan build`, muncul error ...
+      label: Bug Description
+      description: Describe what happened and what you expected to happen.
+      placeholder: When running `nyerast build`, compilation failed with ...
     validations:
       required: true
   - type: textarea
     id: reproduction
     attributes:
-      label: Langkah Reproduksi
-      description: Tuliskan perintah dan langkah minimal agar bug dapat direproduksi.
+      label: Steps to Reproduce
+      description: Provide minimal commands and inputs to reproduce the issue.
       placeholder: |
-        1. Jalankan `laporan init my-report --preset standard`
-        2. Jalankan `laporan build`
-        3. Error muncul pada tahap ...
+        1. Run `nyerast init my-report --preset standard`
+        2. Run `nyerast build`
+        3. Observe error during ...
     validations:
       required: true
   - type: dropdown
     id: os
     attributes:
-      label: Sistem Operasi
+      label: Operating System
       options:
         - Linux
         - macOS
@@ -37,28 +37,27 @@ body:
   - type: dropdown
     id: method
     attributes:
-      label: Metode Instalasi / Eksekusi
+      label: Installation / Execution Method
       options:
-        - npm CLI (`laporan-generator`)
-        - MCP Server (`laporan-mcp`)
+        - npm CLI (`nyerast`)
+        - MCP Server (`nyerast mcp` / `nyerast-mcp`)
         - Nix Flake (`nix develop`)
         - Docker
-        - Script Lokal (`./laporan` / `./build.sh` / `./laporan.ps1`)
     validations:
       required: true
   - type: textarea
     id: doctor
     attributes:
-      label: Output `laporan doctor` / Versi Toolchain
-      description: Tempelkan output `laporan doctor` atau sebutkan versi Node.js, Python, Pandoc, dan Typst.
+      label: "`nyerast doctor` Output / Toolchain Versions"
+      description: Paste `nyerast doctor` output or list your Node.js, Python, Pandoc, and Typst versions.
       render: text
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: Log Error Terminal
-      description: Tempelkan pesan error lengkap dari terminal.
+      label: Terminal Error Logs
+      description: Paste the full error output from your terminal.
       render: text
     validations:
       required: true

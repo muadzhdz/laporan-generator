@@ -1,10 +1,40 @@
-# Catatan Perubahan (CHANGELOG)
+# Changelog
 
-Semua perubahan penting pada project **Laporan Generator** akan didokumentasikan dalam file ini.
+All notable changes to **Nyerast** (formerly **Laporan Generator**) are documented in this file.
 
-Format dokumen ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/) dan mematuhi [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-23
+
+> **Rebrand & Architectural Rebirth**: `laporan-generator` (`v1.0.0`–`v4.0.3`) is relaunched as **`nyerast`** (`v0.1.0`) — an English-first, multi-language, zero-dependency Node.js academic publishing engine with native MCP tools. See [docs/migrations/from-laporan-generator.md](docs/migrations/from-laporan-generator.md) for upgrading existing `v4.x` workspaces.
+
+### Added
+- **Pure Node.js Zero-Dependency Engine**: New cross-platform orchestration modules (`lib/build.js`, `lib/preset.js`, `lib/clean.js`, `lib/view.js`, `lib/watch.js`) unifying Linux, macOS, and Windows execution.
+- **Document Output Localization (`locales/doc/{en,id}.yml`)**: English defaults (`lang: "en"`) with full Indonesian regional formatting (`lang: "id"` auto-inherited by all 13 Indonesian presets), strict locale allowlist validation, and precedence `metadata.yml > preset > en`.
+- **Thin Workspace Init & `--eject-template`**: `nyerast init` (and MCP `nyerast_init`) now scaffolds only author files by default; `--eject-template` (or `eject_template: true`) copies `template.typ`, `docx.lua`, `reference.docx`, and CSL files on demand without overwriting prose or `metadata.yml`.
+- **Safe Custom Output Naming (`output_name`)**: Default outputs are `Document.pdf` and `Document.docx`, overridable via validated `output_name` across all JS and Python tools (strictly rejecting path separators, traversal sequences, colons, and control characters).
+- **4 Global English Presets & 2 English Sample Projects**: Added `academic-standard`, `thesis`, `ieee-paper`, and `apa7-paper` presets (`lang: "en"`) plus `examples/04-Global-Thesis-EN` and `examples/05-IEEE-Paper-EN`, bringing total presets to 18 and verified sample builds to 5.
+- **Flagship Indonesian Preset Regression Suite**: Audited and locked formatting rules for `ui-skripsi`, `itb-ta`, `ugm-skripsi`, `its-skripsi`, and `ipb-ppki` with primary source citations and regression tests.
+- **Humanizer-Grade AI Authoring Protocol**: Redesigned `docs/prompt.md` into a 4-pass anti-AI-slop academic authoring engine inspired by `blader/humanizer` and Wikipedia `WP:AISIGNS`, covering bilingual (EN + ID) prose craft, checkability, voice calibration, and adversarial self-critique.
+- **Migration Guide**: Added `docs/migrations/from-laporan-generator.md` covering CLI/MCP renames, `output_name`, `lang`, `--eject-template`, and legacy host cleanup.
+
+### Changed
+- **Complete Rebrand to `nyerast`**: Renamed package, CLI binary (`nyerast`), MCP server (`nyerast-mcp`), MCP tools (`nyerast_*`), MCP resource URIs (`nyerast://...`), shell completions, and `.agents/skills/nyerast/`.
+- **ElementTree OpenXML Post-Processor**: Migrated `scripts/finalize-docx.py` from regex XML mutation to `xml.etree.ElementTree` AST processing (zero `re.sub` XML writes, preserving all root `xmlns:*` declarations and `mc:Ignorable` prefixes), and added bilingual English/Indonesian heading classification to `finalize-docx.py` and `docx-pagenum.py`.
+- **Flexible Chapter Discovery**: Build, doctor, stats, and audit pipelines naturally sort all non-cover `chapters/*.md` files (supporting `chapter1-*.md`, `section1-*.md`, and legacy `bab1-*.md`).
+- **Renamed Preset Guide & Stale-Mirror Cleanup**: Renamed `docs/campus-guide.md` to `docs/preset-guide.md`, exposed `nyerast://docs/preset-guide` (retaining a read alias for `nyerast://docs/campus-guide`), and updated `lib/sync-hosts.js` to purge deleted docs/presets during internal resource sync.
+- **100% English Codebase, Scripts, Docs, Templates & Issue Templates**: Rewrote `templates/default/`, Python helper scripts, `test.sh`, GitHub issue templates, and all canonical Markdown documentation in English.
+- **Node 24 CI & Release Workflows**: Upgraded `.github/workflows/build.yml` and `.github/workflows/release.yml` to `actions/checkout@v7`, `actions/setup-node@v7`, `actions/setup-python@v7`, `nyerast` CLI commands, and combined EN + ID sample release assets.
+
+### Removed
+- **Legacy Shell / PowerShell / Makefile Orchestrators**: Removed `build.sh`, `build-docx.sh`, `laporan`, `laporan.ps1`, and `Makefile` in favor of the unified Node.js engine.
+- **Duplicate Skill Script Copies**: Removed `.agents/skills/nyerast/resources/scripts/` and `test_scripts.py` from mirrored skill resources to keep package size slim.
+
+---
+
+> **Historical Archive (`laporan-generator` v1.0.0 – v4.0.3)**: Entries below preserve the original release history prior to the Nyerast rebrand.
 
 ## [4.0.3] - 2026-12-20
 

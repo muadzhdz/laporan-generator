@@ -1,0 +1,31 @@
+# Preset: Global Thesis / Dissertation
+preset_id: "thesis"
+name: "Global Thesis & Dissertation"
+description: "International thesis and dissertation layout with a 1.5-inch (3.81cm) left binding margin, 1-inch other margins, Roman chapter headings, and APA citations."
+lang: "en"
+doc_type: "thesis"
+
+# Page Margins (Left 1.5 in for binding; Top/Bottom/Right 1 in)
+margin_top: 2.54cm
+margin_bottom: 2.54cm
+margin_left: 3.81cm
+margin_right: 2.54cm
+
+# Typography
+font_family: "Libertinus Serif"
+font_size: 12pt
+line_spacing: 0.75em
+first_line_indent: 1.25cm
+
+# Heading Numbering
+heading_chapter_prefix: "CHAPTER "
+heading_chapter_num_format: "roman"
+heading_sub_dot: false
+heading_subsub_dot: false
+
+# Citations & Cover
+citation_style: "apa"
+csl: "apa.csl"
+cover_show: true
+cover_show_lecturer: true
+cover_logo_width: 4cm
