@@ -39,7 +39,7 @@ python3 scripts/validate-preset.py --all
 node tests/test_engine.js
 
 # Full Linux verification suite (recommended via Nix flake)
-nix develop --command bash -lc './test.sh && node tests/test_engine.js && node tests/test_mcp.js'
+nix develop --command bash -lc './tests/test.sh && node tests/test_engine.js && node tests/test_mcp.js'
 
 # Verify all 5 sample documents and npm package contents
 nix develop --command bash -lc './examples/build_examples.sh'

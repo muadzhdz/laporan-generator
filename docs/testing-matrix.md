@@ -13,7 +13,7 @@ python3 scripts/validate-preset.py --all
 node tests/test_engine.js
 
 # Full verification suite (Pandoc, Typst, ImageMagick, LibreOffice, Poppler)
-nix develop --command bash -lc './test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'
+nix develop --command bash -lc './tests/test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'
 
 # Inspect npm tarball contents
 npm pack --dry-run
@@ -60,7 +60,7 @@ GitHub Actions executes `macos-validation` on `macos-latest`. To run locally:
 
 ```sh
 brew install pandoc typst imagemagick poppler lua
-./test.sh
+./tests/test.sh
 node tests/test_engine.js
 python3 scripts/test_scripts.py
 node tests/test_mcp.js
@@ -71,7 +71,7 @@ node tests/test_mcp.js
 
 ## 4. Release Pass Criteria
 
-- Full Linux Nix suite (`./test.sh`, `test_engine.js`, `test_mcp.js`, `test_scripts.py`, `validate-preset.py --all`, and all 5 example builds in `examples/build_examples.sh`) passes 100%.
+- Full Linux Nix suite (`./tests/test.sh`, `test_engine.js`, `test_mcp.js`, `test_scripts.py`, `validate-preset.py --all`, and all 5 example builds in `examples/build_examples.sh`) passes 100%.
 - Windows PowerShell parity job validates presets, runs unit and MCP integration tests, and builds `Document.pdf` + `Document.docx`.
 - macOS hosted runner job passes 100%.
 - `npm pack --dry-run` includes `bin/`, `lib/`, `scripts/`, `locales/`, `presets/`, `templates/default/`, `completions/`, `docs/`, and `.agents/skills/nyerast/` with zero stale mirrors or private coursework.

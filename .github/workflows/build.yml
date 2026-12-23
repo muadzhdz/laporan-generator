@@ -25,7 +25,7 @@ jobs:
           rm -rf /tmp/pandoc.deb /tmp/typst.tar.xz /tmp/typst-x86_64-unknown-linux-musl
 
       - name: Run Test Suite
-        run: ./test.sh
+        run: ./tests/test.sh
 
       - name: Run Node Engine and CLI Tests
         run: node tests/test_engine.js
@@ -62,7 +62,7 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
       - name: Run full suite in the flake environment
-        run: nix develop --command bash -lc './test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'
+        run: nix develop --command bash -lc './tests/test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'
 
   windows-parity:
     runs-on: windows-latest
@@ -120,7 +120,7 @@ jobs:
       - name: Install document dependencies
         run: brew install pandoc typst imagemagick poppler lua
       - name: Run full test suite
-        run: ./test.sh
+        run: ./tests/test.sh
       - name: Run Node Engine Tests
         run: node tests/test_engine.js
       - name: Run Python Unit Tests

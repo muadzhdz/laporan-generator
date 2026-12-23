@@ -48,5 +48,5 @@ Canonical Content & Styling Assets (Single Source of Truth)
 - **Security Boundaries**: `lib/mcp.js` enforces `resolveWithinDirectory` (with per-segment symlink checks), safe `output_name` validation (parity between `lib/build.js` and `scripts/output_name.py`), HTTPS-only Crossref fetches with body/redirect caps, and subprocess timeouts + output caps.
 
 ## Evidence & Confidence
-- Observed from: Direct source inspection across `bin/`, `lib/`, `scripts/`, `templates/default/`, `locales/`, `presets/`, `docs/`, and verified test suites (`scripts/test_scripts.py`, `tests/test_engine.js`, `tests/test_mcp.js`, `test.sh`, `examples/build_examples.sh`).
+- Observed from: Direct source inspection across `bin/`, `lib/`, `scripts/`, `templates/default/`, `locales/`, `presets/`, `docs/`, and verified test suites (`scripts/test_scripts.py`, `tests/test_engine.js`, `tests/test_mcp.js`, `tests/test.sh`, `examples/build_examples.sh`).
 - Confidence: HIGH

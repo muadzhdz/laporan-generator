@@ -150,9 +150,9 @@ docker compose run --rm nyerast
 
 ## 3. Next Steps
 
-- [Preset Guide](docs/preset-guide.md) — Compare all 18 global & Indonesian presets or scan a guideline PDF.
-- [Metadata Schema](docs/metadata-schema.md) — Every supported `metadata.yml` field and opt-in block.
-- [AI Authoring & Humanizer Prompt](docs/prompt.md) — 4-pass anti-AI-slop academic writing protocol for AI agents.
-- [Markdown Syntax Cheatsheet](docs/syntax-cheatsheet.md) — Citations, tables, figures, equations, and cross-engine tips.
-- [Troubleshooting](docs/troubleshooting.md) — Toolchain, font, LibreOffice, Windows `PATH`, and MCP diagnostics.
-- [Migrating from `laporan-generator`](docs/migrations/from-laporan-generator.md) — Upgrade checklist for `v4.x` projects.
+- [Preset Guide](preset-guide.md) — Compare all 18 global & Indonesian presets or scan a guideline PDF.
+- [Metadata Schema](metadata-schema.md) — Every supported `metadata.yml` field and opt-in block.
+- [AI Authoring & Humanizer Prompt](prompt.md) — 4-pass anti-AI-slop academic writing protocol for AI agents.
+- [Markdown Syntax Cheatsheet](syntax-cheatsheet.md) — Citations, tables, figures, equations, and cross-engine tips.
+- [Troubleshooting](troubleshooting.md) — Toolchain, font, LibreOffice, Windows `PATH`, and MCP diagnostics.
+- [Migrating from `laporan-generator`](migrations/from-laporan-generator.md) — Upgrade checklist for `v4.x` projects.

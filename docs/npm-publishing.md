@@ -29,7 +29,7 @@ npm pack --dry-run
 # 2. Verify full test suite & all 5 example builds
 python3 scripts/test_scripts.py
 python3 scripts/validate-preset.py --all
-nix develop --command bash -lc './test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'
+nix develop --command bash -lc './tests/test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'
 
 # 3. Check current published version (if already on npm)
 npm view nyerast version

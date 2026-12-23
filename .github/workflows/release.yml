@@ -60,7 +60,7 @@ jobs:
         run: brew install pandoc typst imagemagick poppler lua
       - name: Run test suites
         run: |
-          ./test.sh
+          ./tests/test.sh
           node tests/test_engine.js
           python3 scripts/test_scripts.py
           node tests/test_mcp.js
@@ -77,7 +77,7 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
       - name: Run full suite in the flake environment
-        run: nix develop --command bash -lc './test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'
+        run: nix develop --command bash -lc './tests/test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'
 
   release:
     runs-on: ubuntu-latest
@@ -102,7 +102,7 @@ jobs:
           rm -rf /tmp/pandoc.deb /tmp/typst.tar.xz /tmp/typst-x86_64-unknown-linux-musl
 
       - name: Run Test Suite
-        run: ./test.sh && node tests/test_engine.js && python3 scripts/test_scripts.py
+        run: ./tests/test.sh && node tests/test_engine.js && python3 scripts/test_scripts.py
 
       - name: Build Release Sample Documents (EN + ID)
         run: |

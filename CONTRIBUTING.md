@@ -25,7 +25,7 @@ Thank you for contributing to **Nyerast**. We welcome bug fixes, global or insti
    python3 scripts/test_scripts.py
    python3 scripts/validate-preset.py --all
    node tests/test_engine.js
-   nix develop --command bash -lc './test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'
+   nix develop --command bash -lc './tests/test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'
    npm pack --dry-run
    ```
 6. **Commit and open a Pull Request** targeting `main`. Do not include personal coursework or private thesis drafts in upstream PRs.
@@ -64,5 +64,5 @@ Review [AGENTS.md](AGENTS.md) before modifying code:
 ## Verification Standards
 
 All Pull Requests must satisfy the [Cross-Platform Testing Matrix](docs/testing-matrix.md):
-- Linux full test suite (`./test.sh`), Python unit tests (`scripts/test_scripts.py`), Node engine tests (`tests/test_engine.js`), MCP integration tests (`tests/test_mcp.js`), and all 5 example builds (`examples/build_examples.sh`).
+- Linux full test suite (`./tests/test.sh`), Python unit tests (`scripts/test_scripts.py`), Node engine tests (`tests/test_engine.js`), MCP integration tests (`tests/test_mcp.js`), and all 5 example builds (`examples/build_examples.sh`).
 - Windows PowerShell parity job and macOS hosted runner job passing in GitHub Actions.

@@ -931,7 +931,7 @@ class TestReleaseAndManifestAlignment(unittest.TestCase):
 
         active_docs = [
             "README.md",
-            "GETTING-STARTED.md",
+            "docs/getting-started.md",
             "CONTRIBUTING.md",
             "AGENTS.md",
             "docs/preset-guide.md",
@@ -995,9 +995,7 @@ class TestReleaseAndManifestAlignment(unittest.TestCase):
         tooling_files = [
             "Dockerfile",
             "docker-compose.yml",
-            ".githooks/pre-commit",
             "flake.nix",
-            ".devcontainer/devcontainer.json",
             "examples/01-Skripsi-Nasional/chapters/bab4-hasil-dan-pembahasan.md",
         ]
         for rel in tooling_files:
@@ -1036,7 +1034,7 @@ class TestReleaseAndManifestAlignment(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(ROOT_DIR, "examples", "Laporan-Akademik-Example.pdf")))
         self.assertFalse(os.path.exists(os.path.join(ROOT_DIR, "examples", "generate_examples.sh")))
 
-        for rel in ("README.md", "GETTING-STARTED.md"):
+        for rel in ("README.md", "docs/getting-started.md"):
             with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
                 self.assertIn("pip install markitdown", f.read(), f"{rel} must document pip install markitdown")
 
@@ -1185,7 +1183,7 @@ class TestMilestone6Hardening(unittest.TestCase):
             self.assertIn("LEGACY_COMPAT_OUTPUTS", src, f"{rel} should name LEGACY_COMPAT_OUTPUTS")
 
     def test_test_sh_t30_and_example01_and_mcp_prefixes(self):
-        with open(os.path.join(ROOT_DIR, "test.sh"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "tests", "test.sh"), "r", encoding="utf-8") as f:
             test_sh = f.read()
         for ex in (
             "examples/01-Skripsi-Nasional",
@@ -1234,12 +1232,6 @@ class TestMilestone6Hardening(unittest.TestCase):
             "assets/nyerast-icon-dark.svg",
             "assets/nyerast-lockup-light.svg",
             "assets/nyerast-lockup-dark.svg",
-            "assets/nyerast-banner-a-light.svg",
-            "assets/nyerast-banner-a-dark.svg",
-            "assets/nyerast-banner-a2-light.svg",
-            "assets/nyerast-banner-a2-dark.svg",
-            "assets/nyerast-banner-b-light.svg",
-            "assets/nyerast-banner-b-dark.svg",
         )
         for rel in required_svgs:
             full = os.path.join(ROOT_DIR, rel)
@@ -1456,24 +1448,23 @@ class TestMilestone7Hardening(unittest.TestCase):
         crlf_fenced = "```markdown\r\n- **One**: a\r\n- **Two**: b\r\n- **Three**: c\r\n```\r\n"
         self.assertEqual(audit_forensics.count_bold_bullet_spam(crlf_fenced), 0, "CRLF fenced code blocks must not trigger bold_bullet_spam")
 
-    def test_readme_preview_banner_asset(self):
-        import struct
-        banner_path = os.path.join(ROOT_DIR, "assets", "nyerast-readme-banner.png")
-        self.assertTrue(os.path.isfile(banner_path), "Missing assets/nyerast-readme-banner.png")
-        with open(banner_path, "rb") as f:
-            header = f.read(24)
-        self.assertEqual(header[:8], b"\x89PNG\r\n\x1a\n", "Banner must be a valid PNG")
-        width, height = struct.unpack(">II", header[16:24])
-        self.assertEqual((width, height), (1280, 640), f"Banner must be 1280x640, got {width}x{height}")
-
+    def test_assets_slim_and_readme_lockup_only(self):
         assets_dir = os.path.join(ROOT_DIR, "assets")
-        for fname in os.listdir(assets_dir):
-            self.assertNotIn("comparison-sheet", fname)
-            self.assertNotRegex(fname, r"-v[123]-", f"Unselected candidate banner leaked into assets/: {fname}")
+        actual = sorted(os.listdir(assets_dir))
+        expected = [
+            "nyerast-icon-dark.svg",
+            "nyerast-icon-light.svg",
+            "nyerast-lockup-dark.svg",
+            "nyerast-lockup-light.svg",
+        ]
+        self.assertEqual(actual, expected, f"assets/ should only keep canonical icon and lockup SVGs, got: {actual}")
+        self.assertFalse(os.path.exists(os.path.join(ROOT_DIR, ".devcontainer")), ".devcontainer should be removed")
 
         with open(os.path.join(ROOT_DIR, "README.md"), "r", encoding="utf-8") as f:
             readme = f.read()
-        self.assertIn('src="assets/nyerast-readme-banner.png"', readme)
+        self.assertNotIn("nyerast-readme-banner.png", readme)
+        self.assertIn("assets/nyerast-lockup-dark.svg", readme)
+        self.assertIn("assets/nyerast-lockup-light.svg", readme)
 
     def test_audit_forensics_short_preface_passes_and_monotony_fails(self):
         short_preface = (

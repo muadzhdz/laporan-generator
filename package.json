@@ -24,7 +24,7 @@
     "!**/*.pyc"
   ],
   "scripts": {
-    "test": "./test.sh",
+    "test": "./tests/test.sh",
     "test:engine": "node tests/test_engine.js",
     "test:mcp": "node tests/test_mcp.js",
     "mcp": "node bin/mcp-server.js",

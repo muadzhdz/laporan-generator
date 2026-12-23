@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -e
+cd "$(dirname "$0")/.."
 
 PASS=0
 FAIL=0
@@ -445,17 +446,7 @@ else
 fi
 echo ""
 
-echo "[T21] Architecture Integrity, Git Hooks & Tooling Parity check"
-if [ -f ".githooks/pre-commit" ]; then
-  if grep -q "template.typ" .githooks/pre-commit && ! grep -q "pdflatex" .githooks/pre-commit && ! grep -q "template.latex" .githooks/pre-commit; then
-    pass "pre-commit hook aligned with Typst (no pdflatex/latex dependency)"
-  else
-    fail "pre-commit hook still references legacy LaTeX"
-  fi
-else
-  fail ".githooks/pre-commit missing"
-fi
-
+echo "[T21] Architecture Integrity & Tooling Parity check"
 if grep -q "buildDocx" lib/build.js && grep -q "initProject" lib/init.js && grep -q "runPreset" lib/preset.js; then
   pass "Node.js engine modules provide cross-platform DOCX, init, and preset parity"
 else

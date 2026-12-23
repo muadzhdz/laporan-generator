@@ -8,7 +8,7 @@ Describe what changed and why.
 Fixes #
 
 ## Contributor Verification Checklist
-- [ ] Full local test suite passes (`./test.sh`).
+- [ ] Full local test suite passes (`./tests/test.sh`).
 - [ ] Node.js engine and CLI tests pass (`node tests/test_engine.js`).
 - [ ] Python unit tests and preset validator pass (`python3 scripts/test_scripts.py && python3 scripts/validate-preset.py --all`).
 - [ ] MCP server integration tests pass (`node tests/test_mcp.js`).

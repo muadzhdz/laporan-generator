@@ -499,7 +499,7 @@ async function runTests() {
     assert.strictEqual(bundleMissingBinRes.status, 1);
     assert.match(bundleMissingBinRes.stderr, /Neither 'node'.*nor 'nyerast'/);
 
-    const testShRaw = fs.readFileSync(path.join(ROOT, "test.sh"), "utf8");
+    const testShRaw = fs.readFileSync(path.join(ROOT, "tests/test.sh"), "utf8");
     assert.strictEqual(/tidak ditemukan|tersedia|berhasil|memiliki|ditemukan \(/i.test(testShRaw), false);
     console.log("  ✔ [AC-3] Pure Node.js CLI, thin init, slim skills, and English script checks passed");
 
