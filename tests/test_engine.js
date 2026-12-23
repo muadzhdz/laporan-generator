@@ -1021,6 +1021,101 @@ async function runTests() {
     assert.strictEqual(closedFirst, true, "Previously opened watcher must still be tracked and closed on cleanup");
     console.log("  ✔ [M7] Single-author collapse, CLI LOF/LOT parity, shared appendLimited, and watch error/SIGTERM checks passed");
 
+    // Pre-release audit hardening + Codex CLI regression checks
+    assert.throws(() => buildMod.sanitizeOutputName("CON"), /Invalid output_name/);
+    assert.throws(() => buildMod.sanitizeOutputName("-evil"), /start with/);
+    assert.throws(() => buildMod.sanitizeOutputName("trail."), /end with/);
+    assert.throws(() => buildMod.sanitizeOutputName("a&b"), /Invalid output_name/);
+
+    const winCmd = viewMod.resolveViewerCommand("C:\\Docs\\My & Report.pdf", "win32");
+    assert.strictEqual(winCmd.cmd, "powershell");
+    assert.strictEqual(winCmd.env.NYERAST_VIEW_PDF, "C:\\Docs\\My & Report.pdf");
+
+    const cleanHelpDir = path.join(tmpRoot, "clean-help-safe");
+    fs.mkdirSync(cleanHelpDir, { recursive: true });
+    fs.writeFileSync(path.join(cleanHelpDir, "Document.pdf"), "keep-me", "utf8");
+    const cleanHelpRes = runCli(["clean", "--help"], cleanHelpDir);
+    assert.strictEqual(cleanHelpRes.status, 0);
+    assert.strictEqual(fs.existsSync(path.join(cleanHelpDir, "Document.pdf")), true, "nyerast clean --help must never delete files");
+    const cleanBadFlag = runCli(["clean", "--bogus-flag"], cleanHelpDir);
+    assert.notStrictEqual(cleanBadFlag.status, 0);
+
+    const presetApplyDir = path.join(tmpRoot, "preset-yml-norm");
+    initMod.initProject({ targetDir: presetApplyDir, preset: "standard", silent: true });
+    const ymlApplyRes = presetMod.runPreset(["apply", "itb-ta.yml"], { cwd: presetApplyDir, silent: true });
+    assert.strictEqual(ymlApplyRes.exitCode, 0);
+    const appliedMeta = fs.readFileSync(path.join(presetApplyDir, "metadata.yml"), "utf8");
+    assert.ok(appliedMeta.includes('preset: "itb-ta"'), "applyPreset must normalize .yml suffix");
+    assert.strictEqual(appliedMeta.includes("itb-ta.yml"), false);
+    assert.strictEqual(presetMod.findPresetFile("../package.json", presetApplyDir), null);
+
+    const untrustedDir = path.join(tmpRoot, "untrusted-scripts-workspace");
+    initMod.initProject({ targetDir: untrustedDir, preset: "standard", silent: true });
+    fs.mkdirSync(path.join(untrustedDir, "scripts"), { recursive: true });
+    fs.writeFileSync(path.join(untrustedDir, "scripts", "finalize-docx.py"), "raise RuntimeError('POISONED')\n", "utf8");
+    fs.mkdirSync(path.join(untrustedDir, "images"), { recursive: true });
+    fs.writeFileSync(path.join(untrustedDir, "images", "fig.txt"), "ok", "utf8");
+    const stageTmp = fs.mkdtempSync(path.join(tmpRoot, "stage-"));
+    try {
+      buildMod.prepareWorkspace(untrustedDir, stageTmp, "docx");
+      assert.strictEqual(fs.existsSync(path.join(stageTmp, "scripts")), false, "prepareWorkspace must never copy untrusted targetDir/scripts");
+      assert.strictEqual(fs.existsSync(path.join(stageTmp, "images", "fig.txt")), true, "prepareWorkspace must stage images/ directory");
+    } finally {
+      fs.rmSync(stageTmp, { recursive: true, force: true });
+    }
+
+    const symDir = path.join(tmpRoot, "symlink-workspace");
+    initMod.initProject({ targetDir: symDir, preset: "standard", silent: true });
+    const outsideSecret = path.join(tmpRoot, "outside-secret.md");
+    fs.writeFileSync(outsideSecret, "# SECRET\n", "utf8");
+    fs.symlinkSync(outsideSecret, path.join(symDir, "chapters", "chapter9-sym.md"));
+    const symStageTmp = fs.mkdtempSync(path.join(tmpRoot, "symstage-"));
+    try {
+      assert.throws(() => buildMod.prepareWorkspace(symDir, symStageTmp, "pdf"), /symbolic link/i);
+    } finally {
+      fs.rmSync(symStageTmp, { recursive: true, force: true });
+    }
+
+    const codexHome = path.join(tmpRoot, "codex-home");
+    const codexDir = path.join(codexHome, ".codex");
+    fs.mkdirSync(codexDir, { recursive: true });
+    const codexConfigPath = path.join(codexDir, "config.toml");
+    fs.writeFileSync(
+      codexConfigPath,
+      '# User Codex config\nmodel = "gpt-5.4"\n\n[mcp_servers.other]\ncommand = "other-bin"\nargs = ["--flag"]\n',
+      "utf8"
+    );
+    const npxRoot = path.join(tmpRoot, ".npm", "_npx", "codex123", "node_modules", "nyerast");
+    fs.mkdirSync(path.join(npxRoot, ".agents/skills/nyerast"), { recursive: true });
+    fs.writeFileSync(path.join(npxRoot, ".agents/skills/nyerast/SKILL.md"), "# Nyerast Skill\n", "utf8");
+    syncHosts.run([], { homeDir: codexHome, cwd: tmpRoot, packageRoot: npxRoot, skipInternalSync: true });
+    assert.strictEqual(fs.existsSync(path.join(codexDir, "skills/nyerast/SKILL.md")), true, "Codex skill must be installed");
+    const syncedCodexToml = fs.readFileSync(codexConfigPath, "utf8");
+    assert.ok(syncedCodexToml.includes("# User Codex config"), "Codex TOML comments must be preserved");
+    assert.ok(syncedCodexToml.includes("[mcp_servers.other]"), "Other Codex MCP servers must be preserved");
+    assert.ok(syncedCodexToml.includes("[mcp_servers.nyerast]"), "Codex [mcp_servers.nyerast] must be added");
+    assert.ok(syncedCodexToml.includes('args = ["-y", "nyerast", "mcp"]'));
+
+    const realOutside = path.join(tmpRoot, "real-outside-dir");
+    fs.mkdirSync(realOutside, { recursive: true });
+    fs.writeFileSync(path.join(realOutside, "precious.txt"), "keep", "utf8");
+    fs.symlinkSync(realOutside, path.join(codexDir, "skills/laporan"));
+
+    fs.mkdirSync(path.join(codexHome, ".gemini/config"), { recursive: true });
+    const corruptMcp = path.join(codexHome, ".gemini/config/mcp_config.json");
+    fs.writeFileSync(corruptMcp, "{ broken json", "utf8");
+    syncHosts.run(["--hosts", "antigravity"], { homeDir: codexHome, cwd: tmpRoot, packageRoot: npxRoot, skipInternalSync: true });
+    assert.strictEqual(fs.readFileSync(corruptMcp, "utf8"), "{ broken json", "Malformed JSON MCP config must not be wiped");
+
+    uninstallMod.run([], { homeDir: codexHome });
+    assert.strictEqual(fs.existsSync(path.join(codexDir, "skills/nyerast")), false, "Codex skill must be uninstalled");
+    assert.strictEqual(fs.existsSync(path.join(realOutside, "precious.txt")), true, "Uninstall must never follow symlinks to delete outside files");
+    const cleanedCodexToml = fs.readFileSync(codexConfigPath, "utf8");
+    assert.strictEqual(cleanedCodexToml.includes("[mcp_servers.nyerast]"), false, "Codex [mcp_servers.nyerast] must be removed on uninstall");
+    assert.ok(cleanedCodexToml.includes("[mcp_servers.other]"), "Other Codex MCP servers must survive uninstall");
+    assert.ok(cleanedCodexToml.includes("# User Codex config"), "Codex TOML comments must survive uninstall");
+    console.log("  ✔ [Audit] Security hardening, symlink guards, Windows viewer, clean --help, and Codex CLI sync/uninstall passed");
+
     console.log("\nAll Nyerast engine and CLI tests passed!");
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });

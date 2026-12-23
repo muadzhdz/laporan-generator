@@ -37,10 +37,11 @@ def extract_text_from_pdf(pdf_path):
     if pdftotext_bin:
         try:
             res = subprocess.run(
-                [pdftotext_bin, "-f", "1", "-l", "40", "-layout", pdf_path, "-"],
+                [pdftotext_bin, "-f", "1", "-l", "40", "-layout", os.path.abspath(pdf_path), "-"],
                 capture_output=True,
                 text=True,
                 check=True,
+                timeout=60,
             )
             return res.stdout
         except Exception as e:
@@ -185,17 +186,35 @@ def detect_cover(text):
     return cover
 
 
-def build_preset_yaml(preset_id, name, margins, typo, headings, cover):
+def escape_yaml_str(val):
+    return str(val).replace("\\", "\\\\").replace('"', '\\"').replace("\r", " ").replace("\n", " ").strip()
+
+
+def detect_lang(text):
+    if re.search(r"\b(?:BAB|skripsi|pedoman|penulisan|universitas|pembimbing|halaman)\b", text, re.I):
+        return "id"
+    return "en"
+
+
+def build_preset_yaml(preset_id, name, margins, typo, headings, cover, lang="id"):
     """Build standard preset YAML content."""
     hide_lecturer_yaml = ""
     if not cover["show_lecturer"]:
         hide_lecturer_yaml = "\ncover_hide_lecturer: true"
 
-    return f"""# Preset: {name}
+    safe_id = escape_yaml_str(preset_id)
+    safe_name = escape_yaml_str(name)
+    safe_font = escape_yaml_str(typo["font_family"])
+    safe_prefix = escape_yaml_str(headings["chapter_prefix"])
+    safe_num_fmt = escape_yaml_str(headings["chapter_num_format"])
+    safe_lang = "id" if lang == "id" else "en"
+
+    return f"""# Preset: {safe_name}
 # Generated automatically by scan-preset.py
-preset_id: "{preset_id}"
-name: "{name}"
-description: "Auto-extracted formatting preset from {name} guidelines."
+preset_id: "{safe_id}"
+name: "{safe_name}"
+description: "Auto-extracted formatting preset from {safe_name} guidelines."
+lang: "{safe_lang}"
 
 # 1. Page Geometry & Margins
 margin_top: {margins['top']}
@@ -204,14 +223,14 @@ margin_left: {margins['left']}
 margin_right: {margins['right']}
 
 # 2. Typography & Spacing
-font_family: "{typo['font_family']}"
+font_family: "{safe_font}"
 font_size: {typo['font_size']}
 line_spacing: {typo['line_spacing']}
 first_line_indent: {typo['first_line_indent']}
 
 # 3. Heading Numbering
-heading_chapter_prefix: "{headings['chapter_prefix']}"
-heading_chapter_num_format: "{headings['chapter_num_format']}"
+heading_chapter_prefix: "{safe_prefix}"
+heading_chapter_num_format: "{safe_num_fmt}"
 heading_sub_dot: {str(headings['sub_dot']).lower()}
 heading_subsub_dot: {str(headings['subsub_dot']).lower()}
 
@@ -238,11 +257,15 @@ def main():
 
     print("[2/3] Extracting academic formatting rules...")
     inst_name = args.name or detect_institution(text, args.pdf_path)
-    pid = args.preset_id or pdf_slug(inst_name or args.pdf_path)
+    pid = (args.preset_id or pdf_slug(inst_name or args.pdf_path)).strip()
+    if not re.match(r"^[a-zA-Z0-9_-]+$", pid):
+        print(f"[ERROR] Invalid preset ID '{pid}'. Use letters, digits, hyphens, and underscores only.", file=sys.stderr)
+        sys.exit(1)
     margins = detect_margins(text)
     typo = detect_typography(text)
     headings = detect_headings(text)
     cover = detect_cover(text)
+    lang = detect_lang(text)
 
     print("\n" + "=" * 56)
     print("          DETECTED FORMATTING PRESET RULES")
@@ -263,7 +286,7 @@ def main():
 
     os.makedirs(args.output_dir, exist_ok=True)
     out_file = os.path.join(args.output_dir, f"{pid}.yml")
-    yaml_content = build_preset_yaml(pid, inst_name, margins, typo, headings, cover)
+    yaml_content = build_preset_yaml(pid, inst_name, margins, typo, headings, cover, lang=lang)
 
     with open(out_file, "w", encoding="utf-8") as f:
         f.write(yaml_content)
@@ -276,11 +299,11 @@ def main():
             with open(meta_file, "r", encoding="utf-8") as f:
                 content = f.read()
             if re.search(r"^\s*preset:", content, re.M):
-                content = re.sub(r"^\s*preset:.*", f'preset: "{pid}"', content, flags=re.M)
+                content = re.sub(r"^\s*preset:.*", lambda _m: f'preset: "{pid}"', content, flags=re.M)
             elif re.search(r"^\s*margin_preset:", content, re.M):
-                content = re.sub(r"^\s*margin_preset:.*", f'preset: "{pid}"', content, flags=re.M)
-            elif "..." in content:
-                content = content.replace("...", f'preset: "{pid}"\n...')
+                content = re.sub(r"^\s*margin_preset:.*", lambda _m: f'preset: "{pid}"', content, flags=re.M)
+            elif re.search(r"^\.\.\.[ \t]*$", content, re.M):
+                content = re.sub(r"^\.\.\.[ \t]*$", lambda _m: f'preset: "{pid}"\n...', content, count=1, flags=re.M)
             else:
                 content += f'\npreset: "{pid}"\n'
             with open(meta_file, "w", encoding="utf-8") as f:

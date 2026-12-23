@@ -9,8 +9,8 @@ Welcome to **Nyerast** — a zero-dependency Node.js CLI and native MCP server t
 | Path | Prerequisites | Best For |
 | :--- | :--- | :--- |
 | **[A. npx / Global CLI](#option-a-npx--global-cli-recommended)** | Node.js 18+, Pandoc, Typst, Python 3, ImageMagick | Authors building theses, reports, or papers in any directory |
-| **[B. Native MCP Server](#option-b-native-mcp-server-for-ai-agents)** | Antigravity / Claude Code / OpenCode / Cursor | AI agents scaffolding, grounding citations, auditing, and compiling autonomously |
-| **[C. Nix Flake](#option-c-nix-flake-reproducible-toolchain)** | Nix (`nix develop`) | Isolated Linux/macOS toolchain with exact Pandoc, Typst, Python, and LibreOffice versions |
+| **[B. Native MCP Server](#option-b-native-mcp-server-for-ai-agents)** | Antigravity / Claude Code / Codex CLI / OpenCode / Kiro / Grok | AI agents scaffolding, grounding citations, auditing, and compiling autonomously |
+| **[C. Nix Flake](#option-c-nix-flake-reproducible-toolchain)** | Nix (`nix develop`) | Isolated Linux/macOS toolchain with pinned Pandoc, Typst, Python, ImageMagick, and Poppler |
 | **[D. Docker Container](#option-d-docker-container)** | Docker Desktop / Engine | Building documents without installing local typesetting binaries |
 
 ---
@@ -86,13 +86,13 @@ nyerast watch
 
 ## Option B: Native MCP Server (For AI Agents)
 
-Register Nyerast automatically in detected local AI hosts (**Antigravity**, **Claude Code**, **OpenCode**, **Cursor**):
+Register Nyerast automatically in detected local AI hosts (**Antigravity**, **Claude Code**, **Codex CLI**, **OpenCode**, **Kiro**, **Grok**):
 
 ```sh
 npx nyerast sync-hosts
 ```
 
-Or add the stdio MCP server manually to your client config:
+Or add the stdio MCP server manually to JSON-based MCP clients (Claude Desktop, Cursor, Windsurf, etc.):
 
 ```json
 {
@@ -103,6 +103,14 @@ Or add the stdio MCP server manually to your client config:
     }
   }
 }
+```
+
+For **OpenAI Codex CLI** (`~/.codex/config.toml`), `npx nyerast sync-hosts` writes `[mcp_servers.nyerast]` and syncs `~/.codex/skills/nyerast/` automatically:
+
+```toml
+[mcp_servers.nyerast]
+command = "npx"
+args = ["-y", "nyerast", "mcp"]
 ```
 
 ### Available Native MCP Tools

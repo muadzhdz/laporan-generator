@@ -68,7 +68,7 @@ def main():
         print(f"  {GREEN}[OK]{NC} {pdf_name} and {docx_name} are ready for packaging.")
 
     out_dirs = [os.path.join(target_dir, "dist")]
-    if orig_cwd != target_dir:
+    if not (os.path.exists(orig_cwd) and os.path.samefile(orig_cwd, target_dir)):
         out_dirs.append(os.path.join(orig_cwd, "dist"))
 
     for od in out_dirs:
@@ -87,10 +87,11 @@ def main():
     for f in sorted(glob.glob("chapters/*.md")):
         files_to_pack.append(f)
 
-    if os.path.isdir("gambar"):
-        for f in sorted(glob.glob("gambar/**/*", recursive=True)):
-            if os.path.isfile(f):
-                files_to_pack.append(f)
+    for img_dir in ("gambar", "images"):
+        if os.path.isdir(img_dir):
+            for f in sorted(glob.glob(os.path.join(img_dir, "**", "*"), recursive=True)):
+                if os.path.isfile(f):
+                    files_to_pack.append(f)
 
     print(f"  {BLUE}[2/3] Compressing files into {zip_path}...{NC}")
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:

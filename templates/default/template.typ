@@ -59,7 +59,7 @@ $else$
 $endif$
 #show bibliography: set par(hanging-indent: $if(first_line_indent)$$first_line_indent$$else$1.25cm$endif$, first-line-indent: 0cm)
 
-#let raw-prefix = if is-journal { "" } else { "$if(heading_chapter_prefix)$$heading_chapter_prefix$$else$$if(default_chapter_prefix)$$default_chapter_prefix$$else$CHAPTER $endif$$endif$" }
+#let raw-prefix = if is-journal { "" } else { "$if(has_explicit_chapter_prefix)$$resolved_chapter_prefix$$else$$if(heading_chapter_prefix)$$heading_chapter_prefix$$else$$if(default_chapter_prefix)$$default_chapter_prefix$$else$CHAPTER $endif$$endif$$endif$" }
 #let chapter-prefix = if raw-prefix == "" {
   ""
 } else if raw-prefix.ends-with(" ") {
@@ -203,7 +203,6 @@ $endif$
 }
 
 #show outline.entry.where(level: 1): set text(weight: "bold")
-#set par(leading: 0.75em)
 
 #let balance-split(title, k) = {
   let words = title.split(" ")
@@ -277,7 +276,6 @@ $endif$
 #show figure.where(kind: table): set block(breakable: true)
 
 #set figure.caption(position: bottom)
-#show raw.where(block: true): set text(font: "DejaVu Sans Mono", size: 9pt)
 
 #if is-journal [
   #v(0.4cm)
@@ -287,6 +285,17 @@ $endif$
     #text(size: 11pt, weight: "bold")[
       $for(author)$$author.name$$sep$, $endfor$
     ]
+    $if(author)$
+    $for(author)$
+    $if(author.affiliation)$
+    #v(0.1cm)
+    #text(size: 9.5pt)[$author.affiliation$$if(author.email)$ · #text(font: "DejaVu Sans Mono", size: 8.5pt)[$author.email$]$endif$]
+    $elseif(author.email)$
+    #v(0.1cm)
+    #text(size: 8.5pt, font: "DejaVu Sans Mono")[$author.email$]
+    $endif$
+    $endfor$
+    $endif$
     $if(institution)$
     #v(0.15cm)
     #text(size: 10pt)[$institution$]
@@ -370,16 +379,16 @@ $endif$
 $for(author)$
 #v(0.3cm)
 #align(center)[
-  #text(size: 12pt, weight: "bold")[$author.name$] \
-  #text(size: 11pt)[$author.nim$]
+  #text(size: 12pt, weight: "bold")[$author.name$]$if(author.nim)$ \
+  #text(size: 11pt)[$author.nim$]$endif$
 ]
 $endfor$
 
 #v(1fr)
 #align(center)[
-  #text(size: 14pt, weight: "bold")[#upper(content-to-str([$faculty$]).replace("\n", " "))]
+  $if(faculty)$#text(size: 14pt, weight: "bold")[#upper(content-to-str([$faculty$]).replace("\n", " "))]
   #linebreak()
-  #text(size: 14pt, weight: "bold")[#upper(content-to-str([$institution$]).replace("\n", " "))]
+  $endif$#text(size: 14pt, weight: "bold")[#upper(content-to-str([$institution$]).replace("\n", " "))]
   #linebreak()
   #text(size: 14pt, weight: "bold")[#upper(content-to-str([$year$]).replace("\n", " "))]
 ]
@@ -397,7 +406,7 @@ $if(approval)$
 #align(center)[
   #text(size: 11pt)[$if(prepared_by_label)$$prepared_by_label$$else$Prepared by:$endif$] \
   $for(author)$
-  #text(size: 11pt, weight: "bold")[$author.name$] #text(size: 11pt)[($author.nim$)] \
+  #text(size: 11pt, weight: "bold")[$author.name$]$if(author.nim)$ #text(size: 11pt)[($author.nim$)]$endif$ \
   $endfor$
 ]
 #v(0.5cm)
@@ -411,10 +420,10 @@ $if(approval)$
   gutter: 20pt,
   $for(approval.supervisors)$
   align(center)[
-    #text(size: 10.5pt)[$it.role$] \
+    #text(size: 10.5pt)[$if(it.role)$$it.role$$else$$if(default_supervisor_role)$$default_supervisor_role$$else$Supervisor$endif$$endif$] \
     #v(2cm)
     #text(size: 10.5pt, weight: "bold")[$it.name$] \
-    $if(it.nip)$#text(size: 9pt)[$if(id_number_prefix)$$id_number_prefix$$else$ID.$endif$ $it.nip$]$endif$
+    $if(it.nip)$#text(size: 9pt)[#(content-to-str([$if(id_number_prefix)$$id_number_prefix$$else$ID.$endif$]).trim()) $it.nip$]$endif$
   ],
   $endfor$
 )
@@ -422,16 +431,17 @@ $if(approval.dean)$
 #v(1cm)
 #align(center)[
   #text(size: 10.5pt)[$if(acknowledging_label)$$acknowledging_label$$else$Acknowledged by,$endif$] \
-  #text(size: 10.5pt)[$approval.dean.role$] \
+  #text(size: 10.5pt)[$if(approval.dean.role)$$approval.dean.role$$else$$if(default_dean_role)$$default_dean_role$$else$Dean$endif$$endif$] \
   #v(2cm)
   #text(size: 10.5pt, weight: "bold")[$approval.dean.name$] \
-  $if(approval.dean.nip)$#text(size: 9pt)[$if(id_number_prefix)$$id_number_prefix$$else$ID.$endif$ $approval.dean.nip$]$endif$
+  $if(approval.dean.nip)$#text(size: 9pt)[#(content-to-str([$if(id_number_prefix)$$id_number_prefix$$else$ID.$endif$]).trim()) $approval.dean.nip$]$endif$
 ]
 $endif$
 #pagebreak()
 $endif$
 
 $if(abstract_id)$
+#[
 #align(center)[
   #text(size: 14pt, weight: "bold")[ABSTRAK]
 ]
@@ -451,10 +461,12 @@ $if(keywords_id)$
   #strong[Kata Kunci:] #emph[$for(keywords_id)$$keywords_id$$sep$, $endfor$]
 ]
 $endif$
+]
 #pagebreak()
 $endif$
 
 $if(abstract_en)$
+#[
 #align(center)[
   #text(size: 14pt, weight: "bold")[ABSTRACT]
 ]
@@ -474,6 +486,7 @@ $if(keywords_en)$
   #strong[Keywords:] #emph[$for(keywords_en)$$keywords_en$$sep$, $endfor$]
 ]
 $endif$
+]
 #pagebreak()
 $endif$
 

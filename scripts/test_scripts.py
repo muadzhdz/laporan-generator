@@ -517,8 +517,8 @@ class TestVerifyCitations(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, f"verify-citations.py failed: {proc.stderr}")
         data = json.loads(proc.stdout)
         self.assertIn("total_entries", data)
-        self.assertEqual(data["total_entries"], 14)
-        self.assertEqual(data["non_doi_entries"], 13)
+        self.assertEqual(data["total_entries"], 13)
+        self.assertEqual(data["non_doi_entries"], 12)
 
     def test_parse_bib_commas_and_nested_braces(self):
         sample_bib = """@article{doe2024,
@@ -1516,13 +1516,108 @@ class TestMilestone7Hardening(unittest.TestCase):
         self.assertIn("#page(numbering: none)[", tpl)
         self.assertNotIn('#set page(numbering: "1")', tpl)
         self.assertNotIn('#set page(numbering: "i")', tpl)
-        self.assertIn("$endif$ $it.nip$", tpl, "Approval sheet must keep a space between ID prefix and supervisor number")
-        self.assertIn("$endif$ $approval.dean.nip$", tpl, "Approval sheet must keep a space between ID prefix and dean number")
+        self.assertIn("trim()) $it.nip$", tpl, "Approval sheet must keep a space between ID prefix and supervisor number")
+        self.assertIn("trim()) $approval.dean.nip$", tpl, "Approval sheet must keep a space between ID prefix and dean number")
+        self.assertNotIn("#set par(leading: 0.75em)", tpl, "template.typ must not clobber preset line_spacing")
+        self.assertEqual(tpl.count("#show raw.where(block: true):"), 1, "template.typ must not duplicate raw block show rule")
 
         for rel in ("docs/prompt.md", "docs/syntax-cheatsheet.md"):
             with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
                 txt = f.read()
             self.assertNotIn("{#tbl:", txt, f"{rel} should not instruct pandoc-crossref {{#tbl:...}} table captions")
+
+
+class TestSecurityAndReleaseAudit(unittest.TestCase):
+    def test_docx_lua_escapes_toc_xml_and_clears_journal_meta(self):
+        with open(os.path.join(ROOT_DIR, "templates", "default", "docx.lua"), "r", encoding="utf-8") as f:
+            lua = f.read()
+        self.assertLess(lua.index("local function xml_escape"), lua.index("local function toc_entry"))
+        self.assertIn("xml_escape(e.id", lua)
+        self.assertIn("xml_escape(e.text", lua)
+        journal_block = lua[lua.index("if is_journal then"):lua.index("if title ~= \"\" then\n    local tlines")]
+        self.assertIn("meta.title = nil", journal_block)
+        self.assertIn("keywords_id", journal_block)
+        self.assertIn("keywords_en", journal_block)
+
+    def test_output_name_rejects_reserved_and_shell_chars(self):
+        import output_name as oname
+        with tempfile.TemporaryDirectory() as tmp:
+            meta = os.path.join(tmp, "metadata.yml")
+            for bad in ("CON", "nul", "COM1", "-flag", "foo.", "bad&name", "bad|pipe", "a<b>c"):
+                with open(meta, "w", encoding="utf-8") as f:
+                    f.write(f'output_name: "{bad}"\n')
+                with self.assertRaises(ValueError, msg=f"Expected rejection for {bad}"):
+                    oname.resolve_output_name(tmp)
+            with open(meta, "w", encoding="utf-8") as f:
+                f.write('output_name: "MyThesis_2026"\n')
+            self.assertEqual(oname.resolve_output_name(tmp), "MyThesis_2026")
+
+    def test_verify_citations_strict_bib_and_doi_validation(self):
+        self.assertIsNone(verify_citations.find_bib_file("/nonexistent/does_not_exist.bib"))
+        self.assertIsNone(verify_citations.clean_doi("10.1000/../admin"))
+        self.assertIsNone(verify_citations.clean_doi("not-a-doi"))
+        self.assertIsNone(verify_citations.clean_doi("10.1000/abc?x=1"))
+        self.assertEqual(verify_citations.clean_doi("https://doi.org/10.1037/0000165-000"), "10.1037/0000165-000")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_cache = os.path.join(tmp, "list_cache.json")
+            with open(bad_cache, "w", encoding="utf-8") as f:
+                f.write("[1, 2, 3]")
+            self.assertEqual(verify_citations.load_cache(bad_cache), {})
+
+    def test_report_doctor_explicit_missing_dir_and_empty_image(self):
+        proc = subprocess.run(
+            [sys.executable, os.path.join(ROOT_DIR, "scripts/report-doctor.py"), "/nonexistent/nyerast_missing_dir", "--json"],
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        with tempfile.TemporaryDirectory() as tmp:
+            md = os.path.join(tmp, "ch1.md")
+            with open(md, "w", encoding="utf-8") as f:
+                f.write("# Intro\n\n![](   )\n![Alt](<sub dir/pic.png>)\n")
+            total, broken = report_doctor.check_images([md], base_dir=tmp)
+            self.assertEqual(total, 2)
+            self.assertEqual(len(broken), 2)
+            self.assertEqual(broken[1][0], "sub dir/pic.png")
+
+    def test_audit_forensics_does_not_glob_arbitrary_nonexistent_pattern(self):
+        self.assertEqual(audit_forensics.collect_files("/nonexistent/*.md"), [])
+
+    def test_scan_preset_rejects_traversal_id_and_emits_lang(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            txt = os.path.join(tmp, "guide.txt")
+            with open(txt, "w", encoding="utf-8") as f:
+                f.write("Pedoman Penulisan Skripsi Universitas Contoh Margin 4-4-3-3 BAB I\n")
+            bad = subprocess.run(
+                [sys.executable, os.path.join(ROOT_DIR, "scripts/scan-preset.py"), txt, "--preset-id", "../evil", "--output-dir", tmp, "--non-interactive"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(bad.returncode, 0)
+            ok = subprocess.run(
+                [sys.executable, os.path.join(ROOT_DIR, "scripts/scan-preset.py"), txt, "--preset-id", "contoh-skripsi", "--output-dir", tmp, "--non-interactive"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            with open(os.path.join(tmp, "contoh-skripsi.yml"), "r", encoding="utf-8") as f:
+                yml = f.read()
+            self.assertIn('lang: "id"', yml)
+
+    def test_ingest_rejects_oversized_docx_xml(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as tmp:
+            zpath = os.path.join(tmp, "bomb.docx")
+            with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("word/document.xml", "A" * (51 * 1024 * 1024))
+            proc = subprocess.run(
+                [sys.executable, os.path.join(ROOT_DIR, "scripts/ingest.py"), zpath],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("safety limit", proc.stderr.lower())
 
 
 if __name__ == "__main__":

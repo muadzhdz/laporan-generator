@@ -103,7 +103,18 @@ def check_images(markdown_files, base_dir=None):
                 matches = re.findall(r"!\[.*?\]\((.*?)\)", clean_line)
                 for img_path in matches:
                     total_images += 1
-                    clean_path = img_path.split()[0].strip("<>\"'")
+                    raw_target = img_path.strip()
+                    if not raw_target:
+                        broken_images.append(("", os.path.basename(mf), line_no))
+                        continue
+                    if raw_target.startswith("<") and ">" in raw_target:
+                        clean_path = raw_target[1:raw_target.index(">")].strip()
+                    else:
+                        parts = raw_target.split()
+                        clean_path = parts[0].strip("<>\"'") if parts else ""
+                    if not clean_path:
+                        broken_images.append(("", os.path.basename(mf), line_no))
+                        continue
                     if clean_path.startswith(("http://", "https://", "data:")):
                         continue
                     candidate = clean_path
@@ -121,7 +132,7 @@ def load_known_metadata_keys(pkg_root=None):
         "margin_preset", "doc_type", "citation_style", "csl", "lang", "output_name",
         "list_of_figures", "list_of_tables", "daftar_gambar", "daftar_tabel",
         "abstract_id", "keywords_id", "abstract_en", "keywords_en", "approval",
-        "bibliography", "reference-section-title", "toc_title", "lof_title",
+        "bibliography", "reference-section-title", "reference_section_title", "toc_title", "lof_title",
         "lot_title", "figure_supplement", "table_supplement", "listing_supplement",
     }
     root = pkg_root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -218,15 +229,22 @@ def main():
     target_dir = os.getcwd()
     if pos_args:
         target_dir = os.path.abspath(pos_args[0])
+        if not os.path.isdir(target_dir):
+            if json_mode:
+                print(json.dumps({"status": "ERROR", "error": f"Directory not found: {target_dir}"}))
+            else:
+                print(f"{RED}[ERROR]{NC} Directory not found: {target_dir}", file=sys.stderr)
+            return 1
 
     if not (os.path.isfile(os.path.join(target_dir, "metadata.yml")) or os.path.isdir(os.path.join(target_dir, "chapters"))):
         tpl_dir = os.path.join(target_dir, "templates", "default")
         if os.path.isfile(os.path.join(tpl_dir, "metadata.yml")):
             target_dir = tpl_dir
-        elif os.path.isfile(os.path.join(pkg_tpl, "metadata.yml")):
-            target_dir = pkg_tpl
-        elif os.path.isfile(os.path.join(pkg_root, "metadata.yml")):
-            target_dir = pkg_root
+        elif not pos_args:
+            if os.path.isfile(os.path.join(pkg_tpl, "metadata.yml")):
+                target_dir = pkg_tpl
+            elif os.path.isfile(os.path.join(pkg_root, "metadata.yml")):
+                target_dir = pkg_root
 
     if not json_mode:
         print(f"{CYAN}{BOLD}")
@@ -306,7 +324,7 @@ def main():
                 print(f"    {YELLOW}[WARN]{NC} Unknown metadata.yml key: '{uk}' (check docs/metadata-schema.md)")
             warnings += 1
 
-    chapter_files = sorted(glob.glob(os.path.join(target_dir, "chapters", "*.md")))
+    chapter_files = sorted(glob.glob(os.path.join(glob.escape(target_dir), "chapters", "*.md")))
     if not json_mode:
         if chapter_files:
             print(f"    {GREEN}[OK]{NC} Directory chapters/ ({len(chapter_files)} chapters found)")

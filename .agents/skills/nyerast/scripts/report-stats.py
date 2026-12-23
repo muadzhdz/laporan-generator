@@ -108,6 +108,12 @@ def main():
     target_dir = os.getcwd()
     if pos_args:
         target_dir = os.path.abspath(pos_args[0])
+        if not os.path.isdir(target_dir):
+            if json_mode:
+                print(json.dumps({"error": f"Directory not found: {target_dir}"}))
+            else:
+                print(f"[ERROR] Directory not found: {target_dir}", file=sys.stderr)
+            sys.exit(1)
 
     if not (os.path.isfile(os.path.join(target_dir, "metadata.yml")) or os.path.isdir(os.path.join(target_dir, "chapters"))):
         tpl_dir = os.path.join(target_dir, "templates", "default")
@@ -115,10 +121,11 @@ def main():
         pkg_tpl = os.path.join(pkg_root, "templates", "default")
         if os.path.isfile(os.path.join(tpl_dir, "metadata.yml")):
             target_dir = tpl_dir
-        elif os.path.isfile(os.path.join(pkg_tpl, "metadata.yml")):
-            target_dir = pkg_tpl
-        elif os.path.isfile(os.path.join(pkg_root, "metadata.yml")):
-            target_dir = pkg_root
+        elif not pos_args:
+            if os.path.isfile(os.path.join(pkg_tpl, "metadata.yml")):
+                target_dir = pkg_tpl
+            elif os.path.isfile(os.path.join(pkg_root, "metadata.yml")):
+                target_dir = pkg_root
 
     os.chdir(target_dir)
 

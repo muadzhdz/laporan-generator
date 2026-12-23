@@ -66,27 +66,33 @@ elif has_cmd apt-get; then
     sudo apt-get update -qq
     sudo apt-get install -y imagemagick poppler-utils xz-utils unzip wget
 
+    SETUP_TMPDIR=$(mktemp -d)
+    trap 'rm -rf "$SETUP_TMPDIR"' EXIT
+
+    ARCH=$(uname -m)
     if ! has_cmd pandoc; then
         echo -e "--> Downloading official Pandoc deb..."
-        PANDOC_URL="https://github.com/jgm/pandoc/releases/download/3.7.0.2/pandoc-3.7.0.2-1-amd64.deb"
-        wget -q "$PANDOC_URL" -O /tmp/pandoc.deb
-        sudo dpkg -i /tmp/pandoc.deb
-        rm -f /tmp/pandoc.deb
+        if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
+            PANDOC_ARCH="arm64"
+        else
+            PANDOC_ARCH="amd64"
+        fi
+        PANDOC_URL="https://github.com/jgm/pandoc/releases/download/3.7.0.2/pandoc-3.7.0.2-1-${PANDOC_ARCH}.deb"
+        wget -q "$PANDOC_URL" -O "${SETUP_TMPDIR}/pandoc.deb"
+        sudo dpkg -i "${SETUP_TMPDIR}/pandoc.deb"
     fi
 
     if ! has_cmd typst; then
         echo -e "--> Downloading Typst standalone binary..."
-        ARCH=$(uname -m)
         if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
             TYPST_DIR="typst-aarch64-unknown-linux-musl"
         else
             TYPST_DIR="typst-x86_64-unknown-linux-musl"
         fi
         TYPST_URL="https://github.com/typst/typst/releases/download/v0.15.1/${TYPST_DIR}.tar.xz"
-        wget -q "$TYPST_URL" -O /tmp/typst.tar.xz
-        tar -xJf /tmp/typst.tar.xz -C /tmp
-        sudo mv "/tmp/${TYPST_DIR}/typst" /usr/local/bin/typst
-        rm -rf /tmp/typst.tar.xz "/tmp/${TYPST_DIR}"
+        wget -q "$TYPST_URL" -O "${SETUP_TMPDIR}/typst.tar.xz"
+        tar -xJf "${SETUP_TMPDIR}/typst.tar.xz" -C "$SETUP_TMPDIR"
+        sudo mv "${SETUP_TMPDIR}/${TYPST_DIR}/typst" /usr/local/bin/typst
     fi
 elif has_cmd pacman; then
     echo -e "${CYAN}--> Using pacman (Arch Linux)...${NC}"
@@ -108,5 +114,6 @@ if has_cmd typst && has_cmd pandoc; then
     echo -e "${GREEN}   SETUP COMPLETE! ALL DEPENDENCIES READY!                ${NC}"
     echo -e "${GREEN}==========================================================${NC}"
 else
-    echo -e "${RED}[WARN] Some dependencies were not detected on PATH.${NC}"
+    echo -e "${RED}[ERROR] Required dependencies (typst, pandoc) were not detected on PATH.${NC}"
+    exit 1
 fi

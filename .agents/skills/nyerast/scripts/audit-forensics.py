@@ -274,10 +274,11 @@ def collect_files(target):
         return [target]
     if os.path.isdir(target):
         files = []
+        escaped = glob.escape(target)
         for ext in ("*.md", "*.markdown"):
-            files.extend(glob.glob(os.path.join(target, "**", ext), recursive=True))
+            files.extend(glob.glob(os.path.join(escaped, "**", ext), recursive=True))
         return sorted(files)
-    return sorted(glob.glob(target))
+    return []
 
 
 def main():

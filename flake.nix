@@ -21,7 +21,6 @@
             pkgs.imagemagick_light
             pkgs.poppler-utils
             pkgs.unzip
-            pkgs.inotify-tools
           ];
         };
       });

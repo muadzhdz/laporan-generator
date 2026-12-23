@@ -738,6 +738,59 @@ async function runMcpTest() {
   console.log("  ✔ [OK] MCP nyerast_init single-author collapse and list_of_figures/list_of_tables parity verified");
   console.log("  ✔ [OK] MCP init, PDF/DOCX build, import, audit, boundary, dedupe, and diagnostic JSON");
 
+  // Security & protocol hardening tests over live MCP stdio
+  send({
+    jsonrpc: "2.0",
+    id: 31,
+    method: "tools/call",
+    params: {
+      name: "nyerast_import",
+      arguments: { source_file: "/etc/passwd", target_dir: testProject }
+    }
+  });
+  const importEscapeRes = await waitForResponse(31);
+  assert.strictEqual(importEscapeRes.result.isError, true, "nyerast_import must reject source_file outside target_dir");
+  assert.match(importEscapeRes.result.content[0].text, /must stay inside/);
+
+  send({
+    jsonrpc: "2.0",
+    id: 32,
+    method: "tools/call",
+    params: {
+      name: "nyerast_citations",
+      arguments: { action: "add_citation", target_dir: testProject, bibtex: "@article{unbalanced,\n  title={Oops" }
+    }
+  });
+  const unbalancedBibRes = await waitForResponse(32);
+  assert.strictEqual(unbalancedBibRes.result.isError, true, "add_citation must reject unbalanced BibTeX");
+
+  send({
+    jsonrpc: "2.0",
+    id: 33,
+    method: "tools/call",
+    params: {
+      name: "nyerast_citations",
+      arguments: { action: "get_bibtex", doi: "10.1000/../secret" }
+    }
+  });
+  const badDoiRes = await waitForResponse(33);
+  assert.strictEqual(badDoiRes.result.isError, true, "get_bibtex must reject path-traversal DOI");
+
+  send({ jsonrpc: "2.0", id: 0, method: "ping" });
+  const zeroIdRes = await waitForResponse(0);
+  assert.strictEqual(zeroIdRes.id, 0, "JSON-RPC numeric id 0 must receive a response");
+
+  send({ jsonrpc: "2.0", id: 34, method: "tools/call", params: { name: "nyerast_presets", arguments: "not-an-object" } });
+  const badArgsRes = await waitForResponse(34);
+  assert.ok(badArgsRes.error && badArgsRes.error.code === -32602, "Non-object arguments must return -32602");
+
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("127.0.0.1"), true);
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("169.254.169.254"), true);
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("10.0.0.1"), true);
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("::1"), true);
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("8.8.8.8"), false);
+  console.log("  ✔ [OK] MCP security hardening (import confinement, SSRF IP guard, DOI validation, JSON-RPC id:0/args) verified");
+
   runHostSyncUninstallTests();
 
   proc.kill();
@@ -781,7 +834,9 @@ function runHostSyncUninstallTests() {
     assert.strictEqual(fs.existsSync(path.join(fakeHome, ".kiro/agents/nyerast.json")), true);
 
     uninstall.run([], { homeDir: fakeHome });
-    const cleanedOpenCode = uninstall.parseJsonc(fs.readFileSync(opencodePath, "utf8"));
+    const rawCleanedOpenCode = fs.readFileSync(opencodePath, "utf8");
+    assert.ok(rawCleanedOpenCode.includes("// user comment"), "Uninstall must preserve JSONC comments in opencode.jsonc");
+    const cleanedOpenCode = uninstall.parseJsonc(rawCleanedOpenCode);
     assert.strictEqual(cleanedOpenCode.mcpServers.nyerast, undefined);
     assert.deepStrictEqual(cleanedOpenCode.mcpServers.other, { command: "other-mcp" });
 

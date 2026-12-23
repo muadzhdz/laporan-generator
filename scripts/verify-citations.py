@@ -44,18 +44,25 @@ def resolve_version():
 
 USER_AGENT = f"Nyerast/{resolve_version()} (https://github.com/muadzhdz/nyerast; mailto:contact@muadz.dev)"
 
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+DOI_PATTERN = re.compile(r"^10\.\d{4,9}/\S+$")
+
+
 def load_cache(cache_path):
     if os.path.isfile(cache_path):
         try:
             with open(cache_path, "r", encoding="utf-8") as f:
-                return json.load(f)
+                data = json.load(f)
+            return data if isinstance(data, dict) else {}
         except Exception:
             return {}
     return {}
 
 def save_cache(cache_path, cache_data):
     try:
-        os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+        cache_dir = os.path.dirname(os.path.abspath(cache_path))
+        if cache_dir:
+            os.makedirs(cache_dir, exist_ok=True)
         with open(cache_path, "w", encoding="utf-8") as f:
             json.dump(cache_data, f, indent=2)
     except Exception:
@@ -131,21 +138,29 @@ def parse_bib_file(bib_path):
     return entries
 
 def clean_doi(doi):
-    doi = doi.strip()
-    doi = re.sub(r"^https?://(dx\.)?doi\.org/", "", doi)
-    return urllib.parse.quote(doi, safe="/")
+    raw = str(doi).strip()
+    raw = re.sub(r"^https?://(dx\.)?doi\.org/", "", raw, flags=re.IGNORECASE)
+    if not DOI_PATTERN.match(raw) or ".." in raw or any(ch in raw for ch in ("?", "#", "\\")):
+        return None
+    return urllib.parse.quote(raw, safe="/")
 
 def check_doi_crossref(doi, cache):
     cleaned = clean_doi(doi)
-    if cleaned in cache:
+    if not cleaned:
+        return {"valid": False, "status_code": 0, "error": "Invalid DOI format"}
+    if cleaned in cache and isinstance(cache[cleaned], dict):
         return cache[cleaned]
     url = f"https://api.crossref.org/works/{cleaned}"
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(req, timeout=5) as response:
-            if response.status == 200:
-                data = json.loads(response.read().decode("utf-8"))
-                item = data.get("message", {})
+            status = getattr(response, "status", 200)
+            if status == 200:
+                raw_bytes = response.read(MAX_RESPONSE_BYTES + 1)
+                if len(raw_bytes) > MAX_RESPONSE_BYTES:
+                    return {"valid": False, "status_code": 200, "error": "Crossref response exceeded size limit"}
+                data = json.loads(raw_bytes.decode("utf-8", errors="replace"))
+                item = data.get("message", {}) if isinstance(data, dict) else {}
                 cr_title = item.get("title", [""])[0] if item.get("title") else ""
                 res = {
                     "valid": True,
@@ -155,16 +170,18 @@ def check_doi_crossref(doi, cache):
                 }
                 cache[cleaned] = res
                 return res
+            return {"valid": False, "status_code": status, "error": f"Unexpected HTTP {status}"}
     except urllib.error.HTTPError as e:
         res = {"valid": False, "status_code": e.code, "error": f"HTTP {e.code}"}
-        cache[cleaned] = res
+        if 400 <= e.code < 500 and e.code != 429:
+            cache[cleaned] = res
         return res
     except Exception as e:
         return {"valid": False, "status_code": 0, "error": str(e)}
 
 def find_bib_file(custom_path=None):
-    if custom_path and os.path.isfile(custom_path):
-        return custom_path
+    if custom_path is not None:
+        return os.path.abspath(custom_path) if os.path.isfile(custom_path) else None
     candidates = [
         "references.bib",
         "templates/default/references.bib",
@@ -193,11 +210,9 @@ def main():
 
     cache_path = args.cache if args.cache else default_cache_path()
     cache = load_cache(cache_path)
-    if not args.cache and os.path.isfile(".cache/doi_cache.json"):
-        legacy_cache = load_cache(".cache/doi_cache.json")
-        for k, v in legacy_cache.items():
-            if k not in cache:
-                cache[k] = v
+    workspace_offline_cache = {}
+    if args.offline and not args.cache and os.path.isfile(".cache/doi_cache.json"):
+        workspace_offline_cache = load_cache(".cache/doi_cache.json")
     entries = parse_bib_file(bib_path)
 
     verified_count = 0
@@ -207,6 +222,7 @@ def main():
     results = []
 
     network_calls = 0
+    cache_dirty = False
     for entry in entries:
         doi = entry.get("doi")
         if not doi:
@@ -220,13 +236,24 @@ def main():
                 "note": "Primary non-DOI document",
             })
             continue
+        cleaned = clean_doi(doi)
+        if not cleaned:
+            failed_count += 1
+            results.append({
+                "key": entry["key"],
+                "doi": doi,
+                "has_doi": True,
+                "valid": False,
+                "status_code": 0,
+                "error": "Invalid DOI format",
+            })
+            continue
         if args.offline:
-            cleaned = clean_doi(doi)
-            cached = cache.get(cleaned)
-            if cached and cached.get("valid") is True:
+            cached = cache.get(cleaned) or workspace_offline_cache.get(cleaned)
+            if isinstance(cached, dict) and cached.get("valid") is True:
                 verified_count += 1
                 results.append({"key": entry["key"], "doi": doi, "has_doi": True, "valid": True, "cached": True})
-            elif cached and cached.get("valid") is False:
+            elif isinstance(cached, dict) and cached.get("valid") is False:
                 failed_count += 1
                 results.append({
                     "key": entry["key"],
@@ -241,13 +268,14 @@ def main():
                 unverified_count += 1
                 results.append({"key": entry["key"], "doi": doi, "has_doi": True, "valid": None, "note": "Offline unverified"})
             continue
-        cleaned = clean_doi(doi)
         was_cached = cleaned in cache
         if not was_cached and network_calls > 0:
             time.sleep(CROSSREF_DELAY_SECONDS)
         check = check_doi_crossref(doi, cache)
         if not was_cached:
             network_calls += 1
+            if cleaned in cache:
+                cache_dirty = True
         if check.get("valid"):
             verified_count += 1
             results.append({
@@ -269,7 +297,8 @@ def main():
                 "error": check.get("error", "Unknown error"),
             })
 
-    save_cache(cache_path, cache)
+    if cache_dirty:
+        save_cache(cache_path, cache)
 
     overall_status = "DEGRADED" if failed_count > 0 else ("INCOMPLETE" if unverified_count > 0 else "HEALTHY")
 

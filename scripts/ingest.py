@@ -33,6 +33,9 @@ def resolve_version():
         current = parent
     return "0.1.0"
 
+MAX_DOCX_XML_BYTES = 50 * 1024 * 1024
+
+
 def extract_docx_fallback(file_path):
     """
     Standard-library fallback parser for .docx files when markitdown is not installed.
@@ -42,12 +45,18 @@ def extract_docx_fallback(file_path):
         'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
     }
     lines = []
-    
+
     with zipfile.ZipFile(file_path, 'r') as z:
         if 'word/document.xml' not in z.namelist():
             raise ValueError(f"Invalid DOCX structure: {file_path}")
-        
-        xml_content = z.read('word/document.xml')
+
+        info = z.getinfo('word/document.xml')
+        if info.file_size > MAX_DOCX_XML_BYTES:
+            raise ValueError(f"DOCX XML exceeds safety limit ({MAX_DOCX_XML_BYTES} bytes): {file_path}")
+        with z.open(info, 'r') as fp:
+            xml_content = fp.read(MAX_DOCX_XML_BYTES + 1)
+        if len(xml_content) > MAX_DOCX_XML_BYTES:
+            raise ValueError(f"DOCX XML exceeds safety limit ({MAX_DOCX_XML_BYTES} bytes): {file_path}")
         root = ET.fromstring(xml_content)
         
         for p in root.iter(f"{{{ns['w']}}}p"):

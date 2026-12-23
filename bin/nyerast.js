@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 "use strict";
 
+const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const PKG_VERSION = require("../package.json").version;
@@ -61,8 +62,8 @@ function showHelp() {
 
   AI AGENT & ENVIRONMENT:
     mcp | server        Start the native Model Context Protocol (MCP) stdio server
-    sync-hosts          Sync MCP server & skills to Antigravity, Claude, OpenCode
-    setup               Install system dependencies (Typst, Pandoc, ImageMagick)
+    sync-hosts          Sync MCP server & skills to Antigravity, Claude, Codex, OpenCode, Kiro, Grok
+    setup               Install system dependencies (Typst, Pandoc, ImageMagick; --docker, --nix)
     uninstall           Remove Nyerast (and legacy laporan) AI host integrations
 
   COMMON OPTIONS:
@@ -75,11 +76,16 @@ function showHelp() {
     --list-of-figures       Enable List of Figures during init (alias: --daftar-gambar)
     --list-of-tables        Enable List of Tables during init (alias: --daftar-tabel)
     --eject-template        Copy template.typ, docx.lua, reference.docx, and CSL styles locally
+    --force | -f            Update existing ejected template files with --eject-template
     --overwrite-author-files  Explicitly overwrite existing author files during init
-    --strict            Fail audit when heuristic writing-pattern score exceeds 15
-    --json              Emit machine-readable JSON output
-    --all               Include all Markdown files or all supported AI hosts
-    --bib <file>        Use a custom BibTeX file for citation verification
+    --hosts <list>          Comma-separated hosts for sync-hosts (antigravity,claude,codex,opencode,kiro,grok)
+    --strict                Fail audit when heuristic writing-pattern score exceeds 15
+    --json                  Emit machine-readable JSON output
+    --all                   Include all Markdown files or all supported AI hosts
+    --bib <file>            Use a custom BibTeX file for citation verification
+    --offline               Verify citations from local DOI cache only (--cache <file>)
+    -o <file>, --append     Target file and append mode for import
+    --docker, --nix         Container or Nix verification modes for setup
 
   EXAMPLES:
     nyerast init my-thesis --preset standard
@@ -135,11 +141,11 @@ switch (command) {
     if (args[1] === "verify") {
       runPythonScript("verify-citations.py", args.slice(2), "Citation verification");
     } else if (!args[1] || args[1] === "help" || args[1] === "--help" || args[1] === "-h") {
-      console.log("Usage: nyerast citations verify [--bib path/to/references.bib]");
+      console.log("Usage: nyerast citations verify [--bib path/to/references.bib] [--offline] [--cache path] [--json]");
       process.exit(0);
     } else {
       console.error("Unknown citations subcommand: " + args[1]);
-      console.error("Usage: nyerast citations verify [--bib path/to/references.bib]");
+      console.error("Usage: nyerast citations verify [--bib path/to/references.bib] [--offline] [--cache path] [--json]");
       process.exit(1);
     }
     break;
@@ -156,38 +162,86 @@ switch (command) {
     break;
   }
   case "build":
-    process.exit(runBuildCli("all", args.slice(1)));
-    break;
   case "pdf":
-    process.exit(runBuildCli("pdf", args.slice(1)));
+  case "docx": {
+    const subArgs = args.slice(1);
+    if (subArgs.includes("-h") || subArgs.includes("--help")) {
+      console.log("Usage: nyerast " + command + " [dir]");
+      process.exit(0);
+    }
+    const unknownFlag = subArgs.find((a) => a.startsWith("-"));
+    if (unknownFlag) {
+      console.error("Unknown option for " + command + ": " + unknownFlag);
+      process.exit(1);
+    }
+    process.exit(runBuildCli(command === "build" ? "all" : command, subArgs));
     break;
-  case "docx":
-    process.exit(runBuildCli("docx", args.slice(1)));
-    break;
+  }
   case "view": {
-    const targetArg = args.slice(1).find((a) => !a.startsWith("-")) || null;
+    const subArgs = args.slice(1);
+    if (subArgs.includes("-h") || subArgs.includes("--help")) {
+      console.log("Usage: nyerast view [dir]");
+      process.exit(0);
+    }
+    const unknownFlag = subArgs.find((a) => a.startsWith("-"));
+    if (unknownFlag) {
+      console.error("Unknown option for view: " + unknownFlag);
+      process.exit(1);
+    }
+    const targetArg = subArgs.find((a) => !a.startsWith("-")) || null;
     const res = runView({ targetArg });
     process.exit(res.exitCode);
     break;
   }
-  case "watch":
+  case "watch": {
+    const subArgs = args.slice(1);
+    if (subArgs.includes("-h") || subArgs.includes("--help")) {
+      console.log("Usage: nyerast watch [dir]");
+      process.exit(0);
+    }
+    const unknownFlag = subArgs.find((a) => a.startsWith("-"));
+    if (unknownFlag) {
+      console.error("Unknown option for watch: " + unknownFlag);
+      process.exit(1);
+    }
     try {
-      runWatch(args.slice(1));
+      runWatch(subArgs);
     } catch (err) {
       console.error("Error: " + err.message);
       process.exit(1);
     }
     break;
+  }
   case "clean": {
-    const targetArg = args.slice(1).find((a) => !a.startsWith("-")) || null;
+    const subArgs = args.slice(1);
+    if (subArgs.includes("-h") || subArgs.includes("--help")) {
+      console.log("Usage: nyerast clean [dir]");
+      process.exit(0);
+    }
+    const unknownFlag = subArgs.find((a) => a.startsWith("-"));
+    if (unknownFlag) {
+      console.error("Unknown option for clean: " + unknownFlag);
+      process.exit(1);
+    }
+    const targetArg = subArgs.find((a) => !a.startsWith("-")) || null;
     const res = runClean({ targetArg });
     process.exit(res.exitCode);
     break;
   }
   case "test": {
-    const engineProc = spawnSync(process.execPath, [path.join(__dirname, "../tests/test_engine.js")], { stdio: "inherit" });
+    const engineTestPath = path.join(__dirname, "../tests/test_engine.js");
+    const mcpTestPath = path.join(__dirname, "../tests/test_mcp.js");
+    if (!fs.existsSync(engineTestPath) || !fs.existsSync(mcpTestPath)) {
+      console.log("Full developer test suite is only included in source checkouts.");
+      console.log("Running packaged smoke checks (preset validate + doctor)...");
+      const presetRes = runPreset(["validate"]);
+      if (presetRes.exitCode !== 0) process.exit(presetRes.exitCode);
+      runPythonScript("report-doctor.py", [], "Doctor");
+      break;
+    }
+    const engineProc = spawnSync(process.execPath, [engineTestPath], { stdio: "inherit" });
     if (engineProc.error || engineProc.status !== 0) exitWithProcess(engineProc, "Engine tests");
-    const mcpProc = spawnSync(process.execPath, [path.join(__dirname, "../tests/test_mcp.js")], { stdio: "inherit" });
+    const mcpProc = spawnSync(process.execPath, [mcpTestPath], { stdio: "inherit" });
     exitWithProcess(mcpProc, "MCP tests");
     break;
   }

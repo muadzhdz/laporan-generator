@@ -55,7 +55,7 @@ nyerast build
 | `nyerast audit [dir] [--strict]` | Analyze writing-pattern heuristics (sentence variance & clichés; not an AI detector) |
 | `nyerast import <file>` | Convert DOCX/TXT/MD natively, or PDF/PPTX/XLSX with `pip install markitdown` |
 | `nyerast stats [dir]` | Compute word count, chapters, tables, equations, citations, and estimated pages |
-| `nyerast sync-hosts` | Register Nyerast MCP server & agent skills in Antigravity, Claude Code, OpenCode, Cursor |
+| `nyerast sync-hosts` | Register Nyerast MCP server & agent skills in Antigravity, Claude Code, Codex CLI, OpenCode, Kiro, Grok |
 | `nyerast help` | Show all CLI commands and options |
 
 ## Nix Development Shell
@@ -67,7 +67,7 @@ node bin/nyerast.js build templates/default
 
 ## MCP Integration
 
-Auto-register detected AI hosts with `npx nyerast sync-hosts`, or add Nyerast manually to your MCP client configuration (supports MCP `initialize` protocol versions `2024-11-05`, `2025-03-26`, and `2025-06-18` with automatic fallback to `2024-11-05`):
+Auto-register detected AI hosts (**Antigravity**, **Claude Code**, **Codex CLI**, **OpenCode**, **Kiro**, **Grok**) with `npx nyerast sync-hosts`, or add Nyerast manually to your MCP client configuration (supports MCP `initialize` protocol versions `2024-11-05`, `2025-03-26`, and `2025-06-18` with automatic fallback to `2024-11-05`):
 
 ```json
 {
@@ -78,6 +78,14 @@ Auto-register detected AI hosts with `npx nyerast sync-hosts`, or add Nyerast ma
     }
   }
 }
+```
+
+For **OpenAI Codex CLI** (`~/.codex/config.toml`), `npx nyerast sync-hosts` automatically writes the `[mcp_servers.nyerast]` block and installs the skill to `~/.codex/skills/nyerast/`:
+
+```toml
+[mcp_servers.nyerast]
+command = "npx"
+args = ["-y", "nyerast", "mcp"]
 ```
 
 ## Documentation

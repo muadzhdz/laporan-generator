@@ -3,6 +3,7 @@
 ## Tahapan Multimedia Development Life Cycle (MDLC)
 
 Pengembangan sistem dilaksanakan melalui enam fase sekuensial MDLC [@luther1994authoring]:
+
 1. *Concept*: Menentukan tujuan sistem, sasaran pengguna (siswa, instruktur, admin), dan spesifikasi kebutuhan interaksi 3D.
 2. *Design*: Merancang arsitektur sistem, storyboard antarmuka, dan struktur kendali model 3D.
 3. *Material Collecting*: Menyiapkan model 3D berformat glTF/GLB, tekstur visual, dan materi pembelajaran kurikulum robotika.

@@ -14,7 +14,7 @@ $$
 \bar{T}_{\text{build}} = \frac{1}{N} \sum_{i=1}^{N} t_i
 $$
 
-: Benchmark Configuration Across Output Targets {#tbl:bench-config}
+: Benchmark Configuration Across Output Targets
 
 | Target Engine | Output Format | Styling Mechanism | Post-Processing |
 | :--- | :--- | :--- | :--- |

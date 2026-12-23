@@ -7,7 +7,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     xz-utils \
     unzip \
     imagemagick \
-    inotify-tools \
     python3 \
     poppler-utils \
     ca-certificates \

@@ -230,9 +230,12 @@ local function Meta(meta)
     end
   end
 
+  local is_journal_meta = (meta_str(meta, "doc_type") == "journal" or meta_str(meta, "cover_show") == "false")
   local raw_pfx = nil
   if meta["heading_chapter_prefix"] ~= nil then
     raw_pfx = meta_str(meta, "heading_chapter_prefix")
+  elseif is_journal_meta then
+    raw_pfx = ""
   elseif meta["default_chapter_prefix"] ~= nil then
     raw_pfx = meta_str(meta, "default_chapter_prefix")
   end
@@ -337,6 +340,14 @@ function Header(el)
   return el
 end
 
+local function xml_escape(s)
+  return tostring(s)
+    :gsub("&", "&amp;")
+    :gsub("<", "&lt;")
+    :gsub(">", "&gt;")
+    :gsub('"', "&quot;")
+end
+
 local function toc_entry(e)
   local style, ind, bold, spacing = "TOC1", 0, "<w:rPr><w:b/></w:rPr>", '<w:spacing w:before="120" w:after="40" w:line="260" w:lineRule="auto"/>'
   if e.level == 2 then
@@ -344,28 +355,22 @@ local function toc_entry(e)
   elseif e.level == 3 then
     style, ind, bold, spacing = "TOC3", 720, "", '<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>'
   end
+  local safe_id = xml_escape(e.id or "")
+  local safe_text = xml_escape(e.text or "")
   return '<w:p><w:pPr><w:pStyle w:val="' .. style .. '"/>' ..
     spacing ..
     '<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9072"/></w:tabs>' ..
     '<w:ind w:left="' .. ind .. '" w:right="0"/></w:pPr>' ..
-    '<w:hyperlink w:anchor="' .. e.id .. '" w:history="1">' ..
-    '<w:r>' .. bold .. '<w:t xml:space="preserve">' .. e.text .. '</w:t></w:r>' ..
+    '<w:hyperlink w:anchor="' .. safe_id .. '" w:history="1">' ..
+    '<w:r>' .. bold .. '<w:t xml:space="preserve">' .. safe_text .. '</w:t></w:r>' ..
     '</w:hyperlink>' ..
     '<w:r><w:tab/></w:r>' ..
     '<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r>' ..
-    '<w:r><w:instrText xml:space="preserve"> PAGEREF ' .. e.id .. ' \\h </w:instrText></w:r>' ..
+    '<w:r><w:instrText xml:space="preserve"> PAGEREF ' .. safe_id .. ' \\h </w:instrText></w:r>' ..
     '<w:r><w:fldChar w:fldCharType="separate"/></w:r>' ..
     '<w:r><w:t>0</w:t></w:r>' ..
     '<w:r><w:fldChar w:fldCharType="end"/></w:r>' ..
     '</w:p>'
-end
-
-local function xml_escape(s)
-  return tostring(s)
-    :gsub("&", "&amp;")
-    :gsub("<", "&lt;")
-    :gsub(">", "&gt;")
-    :gsub('"', "&quot;")
 end
 
 local function daftar_isi()
@@ -469,28 +474,84 @@ function Pandoc(doc)
       blocks[#blocks + 1] = para({ pandoc.Strong(pandoc.Str(string.upper(title))) }, "CoverTitle")
     end
     local authors = {}
+    local affiliations = {}
+    local emails = {}
+    local seen_aff = {}
     if meta.author and type(meta.author) == "table" then
-      for _, a in ipairs(meta.author) do
+      local list = meta.author[1] ~= nil and meta.author or { meta.author }
+      for _, a in ipairs(list) do
         local name = type(a) == "table" and a.name and pandoc.utils.stringify(a.name) or pandoc.utils.stringify(a)
         if name ~= "" then
           authors[#authors + 1] = name
+        end
+        if type(a) == "table" and a.affiliation then
+          local aff = pandoc.utils.stringify(a.affiliation)
+          if aff ~= "" and not seen_aff[aff] then
+            seen_aff[aff] = true
+            affiliations[#affiliations + 1] = aff
+          end
+        end
+        if type(a) == "table" and a.email then
+          local em = pandoc.utils.stringify(a.email)
+          if em ~= "" then
+            emails[#emails + 1] = em
+          end
         end
       end
     end
     if #authors > 0 then
       blocks[#blocks + 1] = para({ pandoc.Strong(pandoc.Str(table.concat(authors, ", "))) }, "CoverCourse")
     end
-    if institution ~= "" then
+    if #affiliations > 0 then
+      blocks[#blocks + 1] = para({ pandoc.Str(table.concat(affiliations, "; ")) }, "CoverInstitution")
+    elseif institution ~= "" then
       blocks[#blocks + 1] = para({ pandoc.Str(institution) }, "CoverInstitution")
+    end
+    if #emails > 0 then
+      blocks[#blocks + 1] = para({ pandoc.Emph(pandoc.Str(table.concat(emails, ", "))) }, "CoverLine")
     end
     local abs_id = meta_str(meta, "abstract_id")
     if abs_id ~= "" then
       blocks[#blocks + 1] = para({ pandoc.Strong(pandoc.Str("Abstrak - ")), pandoc.Emph(pandoc.Str(abs_id)) }, "Normal")
     end
+    if meta["keywords_id"] ~= nil then
+      local kw_id = {}
+      if type(meta["keywords_id"]) == "table" and meta["keywords_id"][1] ~= nil then
+        for _, k in ipairs(meta["keywords_id"]) do
+          kw_id[#kw_id + 1] = pandoc.utils.stringify(k)
+        end
+      else
+        local single = meta_str(meta, "keywords_id")
+        if single ~= "" then kw_id[#kw_id + 1] = single end
+      end
+      if #kw_id > 0 then
+        blocks[#blocks + 1] = para({ pandoc.Strong(pandoc.Str("Kata Kunci: ")), pandoc.Emph(pandoc.Str(table.concat(kw_id, ", "))) }, "Normal")
+      end
+    end
     local abs_en = meta_str(meta, "abstract_en")
     if abs_en ~= "" then
       blocks[#blocks + 1] = para({ pandoc.Strong(pandoc.Str("Abstract - ")), pandoc.Emph(pandoc.Str(abs_en)) }, "Normal")
     end
+    if meta["keywords_en"] ~= nil then
+      local kw_en = {}
+      if type(meta["keywords_en"]) == "table" and meta["keywords_en"][1] ~= nil then
+        for _, k in ipairs(meta["keywords_en"]) do
+          kw_en[#kw_en + 1] = pandoc.utils.stringify(k)
+        end
+      else
+        local single = meta_str(meta, "keywords_en")
+        if single ~= "" then kw_en[#kw_en + 1] = single end
+      end
+      if #kw_en > 0 then
+        blocks[#blocks + 1] = para({ pandoc.Strong(pandoc.Str("Keywords: ")), pandoc.Emph(pandoc.Str(table.concat(kw_en, ", "))) }, "Normal")
+      end
+    end
+    meta.title = nil
+    meta.subtitle = nil
+    meta.date = nil
+    meta.author = nil
+    meta.abstract = nil
+    meta["abstract-title"] = nil
     doc.blocks = blocks .. doc.blocks
     return doc
   end

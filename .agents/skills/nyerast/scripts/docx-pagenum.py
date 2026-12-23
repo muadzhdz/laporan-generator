@@ -17,6 +17,7 @@ Usage:
 """
 
 import os
+import pathlib
 import re
 import shutil
 import subprocess
@@ -38,6 +39,8 @@ def page_texts(pdf):
     out = subprocess.check_output(
         ["pdftotext", "-layout", pdf, "-"],
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=30,
     )
     raw_pages = out.split("\x0c")
@@ -110,17 +113,21 @@ def needle_of(entry_text):
 
 def render_pdf(docx):
     tmp = tempfile.mkdtemp(prefix="lo_pagenum_")
-    profile = os.path.join(tmp, "profile")
-    subprocess.run(
-        [
-            "soffice", "--headless", "--norestore",
-            "-env:UserInstallation=file://" + profile,
-            "--convert-to", "pdf", "--outdir", tmp, docx,
-        ],
-        check=True,
-        capture_output=True,
-        timeout=45,
-    )
+    profile = pathlib.Path(os.path.join(tmp, "profile")).resolve().as_uri()
+    try:
+        subprocess.run(
+            [
+                "soffice", "--headless", "--norestore",
+                "-env:UserInstallation=" + profile,
+                "--convert-to", "pdf", "--outdir", tmp, docx,
+            ],
+            check=True,
+            capture_output=True,
+            timeout=45,
+        )
+    except Exception:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
     base = os.path.basename(docx).rsplit(".", 1)[0] + ".pdf"
     return os.path.join(tmp, base)
 

@@ -12,7 +12,7 @@ python3 scripts/test_scripts.py
 python3 scripts/validate-preset.py --all
 node tests/test_engine.js
 
-# Full verification suite (Pandoc, Typst, ImageMagick, LibreOffice, Poppler)
+# Full verification suite (Pandoc, Typst, ImageMagick, Poppler)
 nix develop --command bash -lc './tests/test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'
 
 # Inspect npm tarball contents

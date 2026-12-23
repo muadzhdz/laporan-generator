@@ -7,7 +7,7 @@ description: >-
 
 # Nyerast: AI-Native Academic Document Engine
 
-This skill enables AI agents (Antigravity, Claude Code, Cursor, OpenCode, Kiro) to scaffold, author, humanize, audit, verify citations, and compile publication-grade academic documents using **Typst (PDF)** and **Pandoc + OpenXML (DOCX)** through **Native Model Context Protocol (MCP)** tools.
+This skill enables AI agents (Antigravity, Claude Code, Codex CLI, OpenCode, Kiro, Grok, and any MCP client) to scaffold, author, humanize, audit, verify citations, and compile publication-grade academic documents using **Typst (PDF)** and **Pandoc + OpenXML (DOCX)** through **Native Model Context Protocol (MCP)** tools.
 
 > [!CRITICAL]
 > **MODULAR MARKDOWN ARCHITECTURE**:
@@ -21,14 +21,14 @@ Prefer native MCP tools whenever available:
 
 | Action | Native MCP Tool | CLI Command |
 | :--- | :--- | :--- |
-| **Initialize Workspace** | `nyerast_init({ target_dir, preset, title, author_name, author_id, institution, eject_template })` | `npx nyerast init <dir> --preset <id>` |
+| **Initialize Workspace** | `nyerast_init({ target_dir, preset, title, author_name, author_id, institution, eject_template, overwrite_author_files })` | `npx nyerast init <dir> --preset <id>` |
 | **Inspect Presets** | `nyerast_presets({ action: "list" \| "get", preset_name })` | `nyerast preset list` / `show <id>` |
-| **Search & Add Citations** | `nyerast_citations({ action: "search_doi" \| "get_bibtex" \| "add_citation" \| "validate" })` | Edit `references.bib` |
-| **Verify Citation DOIs** | `nyerast_verify_citations({ bib_file, offline })` | `nyerast citations verify` |
+| **Search & Add Citations** | `nyerast_citations({ action: "search_doi" \| "get_bibtex" \| "add_citation" \| "validate", query, doi, bibtex_entry, target_dir })` | Edit `references.bib` |
+| **Verify Citation DOIs** | `nyerast_verify_citations({ target_dir, bib_file, offline })` | `nyerast citations verify` |
 | **Health Audit** | `nyerast_doctor({ target_dir })` | `nyerast doctor --json` |
-| **Writing Pattern Audit** | `nyerast_audit({ target_dir, strict })` | `nyerast audit --strict --json` |
+| **Writing Pattern Audit** | `nyerast_audit({ target_dir, target_file, strict })` | `nyerast audit --strict --json` |
 | **Document Statistics** | `nyerast_stats({ target_dir })` | `nyerast stats --json` |
-| **Import External Docs** | `nyerast_import({ source_file, target_dir })` | `nyerast import <file>` |
+| **Import External Docs** | `nyerast_import({ source_file, target_dir, output_file, append })` | `nyerast import <file>` |
 | **Compile PDF & DOCX** | `nyerast_build({ target_dir, format: "all" \| "pdf" \| "docx" })` | `nyerast build` |
 
 ## Presets, Localization & Output Naming
@@ -40,9 +40,10 @@ Prefer native MCP tools whenever available:
 ## Humanizer Anti-AI-Slop Writing Discipline
 
 Follow the 4-pass protocol in `references/prompt.md`:
-1. **Voice & Checkability**: Ground every claim in `[@citekey]` or workspace data; mark missing measurements `[TODO: measure/verify]` rather than fabricating metrics or citations.
-2. **Scrub AI Tells (EN + ID)**: Eliminate inflated puffery, forced Rule-of-Three triads, negative parallelisms (*"not merely X, but Y"*), synonym cycling, em-dash overuse, bold-lead-in bullet spam, mechanical paragraph transitions, and cliché clusters.
-3. **Adversarial Self-Critique**: Re-read each drafted chapter, rewrite AI-sounding or unverified spans without altering facts or citekeys, then verify with `nyerast_audit --strict` (heuristic writing-pattern score, not an AI detector).
+1. **Pass 1 — Draft with Voice & Checkability**: Ground every claim in `[@citekey]` or workspace data; mark missing measurements `[TODO: measure/verify]` rather than fabricating metrics or citations.
+2. **Pass 2 — Scrub AI Tells (EN + ID)**: Eliminate inflated puffery, forced Rule-of-Three triads, negative parallelisms (*"not merely X, but Y"*), copula avoidance, shallow participial padding, false ranges, em-dash overuse, bold-lead-in bullet spam, mechanical paragraph transitions, and cliché clusters.
+3. **Pass 3 — Adversarial Self-Critique**: Re-read each drafted chapter, surface remaining AI-sounding or unverified spans, and rewrite them with sharper syntax and concrete evidence without altering facts or citekeys.
+4. **Pass 4 — Final Verification & Heuristic Audit**: Run `nyerast_doctor`, `nyerast_verify_citations`, and `nyerast_audit --strict` (heuristic writing-pattern score, not an AI detector) before compiling.
 
 ## Standard Workflow
 

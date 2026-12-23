@@ -149,7 +149,11 @@ jobs:
         run: |
           TAG_NAME=${GITHUB_REF#refs/tags/}
           CLEAN_VER=${TAG_NAME#v}
-          NOTES=$(awk "/^## \[${CLEAN_VER}\]/,/^---/" CHANGELOG.md | tail -n +2 | head -n -1)
+          NOTES=$(awk -v ver="${CLEAN_VER}" '
+            $0 ~ "^## \\[" ver "\\]" { found=1; next }
+            found && ($0 ~ "^## \\[" || $0 ~ "^---$") { exit }
+            found { print }
+          ' CHANGELOG.md)
           if [ -z "$NOTES" ]; then
             NOTES="Release $TAG_NAME"
           fi

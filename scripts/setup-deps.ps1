@@ -110,7 +110,7 @@ if (-not $typstAvailable -or -not $pandocAvailable) {
     if (-not $pandocAvailable) {
         Write-Host "--> Downloading Pandoc standalone release..." -ForegroundColor White
         $pandocZip = Join-Path $env:TEMP "pandoc-windows-x86_64.zip"
-        $pandocUrl = "https://github.com/jgm/pandoc/releases/download/3.11/pandoc-3.11-windows-x86_64.zip"
+        $pandocUrl = "https://github.com/jgm/pandoc/releases/download/3.7.0.2/pandoc-3.7.0.2-windows-x86_64.zip"
         try {
             Invoke-WebRequest -Uri $pandocUrl -OutFile $pandocZip -UseBasicParsing
             Expand-Archive -Path $pandocZip -DestinationPath (Join-Path $env:TEMP "pandoc-extracted") -Force
