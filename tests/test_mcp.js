@@ -13,7 +13,7 @@ async function runMcpTest() {
   const proc = spawn("node", [serverPath], {
     stdio: ["pipe", "pipe", "pipe"]
   });
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "laporan-mcp-test-"));
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "nyerast-mcp-test-"));
   const testProject = path.join(tempRoot, "project");
   process.on("exit", () => {
     proc.kill();
@@ -282,7 +282,7 @@ async function runMcpTest() {
   assert.ok(promptGet.result.messages);
   console.log("  ✔ [OK] prompts/get academic_interview returned valid prompt");
 
-  const failedProcess = await runProcess("laporan-command-that-does-not-exist", []);
+  const failedProcess = await runProcess("nyerast-command-that-does-not-exist", []);
   assert.ok(failedProcess.error);
   const nonzeroProcess = await runProcess(process.execPath, ["-e", "process.exit(7)"]);
   assert.strictEqual(nonzeroProcess.status, 7);
@@ -643,6 +643,69 @@ async function runMcpTest() {
   assert.strictEqual(mcpMod.VERSION, pkg.version);
   assert.ok(!mcpMod.USER_AGENT.includes("support@example.com"));
   assert.ok(mcpMod.USER_AGENT.includes("contact@muadz.dev"));
+
+  assert.strictEqual(typeof mcpMod.computeBuildOutcome, "function", "lib/mcp.js must export computeBuildOutcome");
+  assert.deepStrictEqual(
+    mcpMod.computeBuildOutcome(["pdf", "docx"], { pdf: "built", docx: "built" }),
+    { status: "SUCCESS", exitCode: 0 }
+  );
+  assert.deepStrictEqual(
+    mcpMod.computeBuildOutcome(["pdf", "docx"], { pdf: "built", docx: "failed" }),
+    { status: "FAILED", exitCode: 1 }
+  );
+  assert.deepStrictEqual(
+    mcpMod.computeBuildOutcome(["pdf"], { pdf: "failed", docx: "not_requested" }),
+    { status: "FAILED", exitCode: 1 }
+  );
+  assert.deepStrictEqual(
+    mcpMod.computeBuildOutcome(["docx"], { pdf: "not_requested", docx: "built" }),
+    { status: "SUCCESS", exitCode: 0 }
+  );
+
+  // Total failure over live MCP stdio boundary
+  const brokenBuildDir = path.join(tempRoot, "broken-build-dir");
+  fs.mkdirSync(brokenBuildDir, { recursive: true });
+  send({
+    jsonrpc: "2.0",
+    id: 27,
+    method: "tools/call",
+    params: { name: "nyerast_build", arguments: { target_dir: brokenBuildDir, format: "all" } }
+  });
+  const totalFailRes = await waitForResponse(27);
+  assert.strictEqual(totalFailRes.result.isError, true, "Total build failure must set isError: true");
+  const totalFailPayload = JSON.parse(totalFailRes.result.content[0].text);
+  assert.strictEqual(totalFailPayload.status, "FAILED");
+  assert.strictEqual(totalFailPayload.exitCode, 1);
+  assert.deepStrictEqual(totalFailPayload.formatStatus, { pdf: "failed", docx: "failed" });
+
+  // Partial failure over live MCP stdio boundary (PDF succeeds, DOCX fails due to broken local docx.lua)
+  const partialBuildDir = path.join(tempRoot, "partial-build-dir");
+  send({
+    jsonrpc: "2.0",
+    id: 28,
+    method: "tools/call",
+    params: {
+      name: "nyerast_init",
+      arguments: { target_dir: partialBuildDir, preset: "standard", eject_template: true }
+    }
+  });
+  await waitForResponse(28);
+  fs.writeFileSync(path.join(partialBuildDir, "docx.lua"), "function Pandoc() invalid lua syntax !!!\n", "utf8");
+  send({
+    jsonrpc: "2.0",
+    id: 29,
+    method: "tools/call",
+    params: { name: "nyerast_build", arguments: { target_dir: partialBuildDir, format: "all" } }
+  });
+  const partialFailRes = await waitForResponse(29);
+  assert.strictEqual(partialFailRes.result.isError, true, "Partial build failure must set isError: true");
+  const partialFailPayload = JSON.parse(partialFailRes.result.content[0].text);
+  assert.strictEqual(partialFailPayload.status, "FAILED");
+  assert.strictEqual(partialFailPayload.exitCode, 1);
+  assert.deepStrictEqual(partialFailPayload.formatStatus, { pdf: "built", docx: "failed" });
+  assert.strictEqual(partialFailPayload.pdfGenerated, true);
+  assert.strictEqual(partialFailPayload.docxGenerated, false);
+  console.log("  ✔ [OK] MCP live stdio total-failure and partial-failure nyerast_build verified");
   console.log("  ✔ [OK] MCP init, PDF/DOCX build, import, audit, boundary, dedupe, and diagnostic JSON");
 
   runHostSyncUninstallTests();
@@ -654,8 +717,8 @@ async function runMcpTest() {
 function runHostSyncUninstallTests() {
   const syncHosts = require("../lib/sync-hosts");
   const uninstall = require("../lib/uninstall");
-  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), "laporan-hosts-test-"));
-  const fakeCwd = fs.mkdtempSync(path.join(os.tmpdir(), "laporan-cwd-test-"));
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), "nyerast-hosts-test-"));
+  const fakeCwd = fs.mkdtempSync(path.join(os.tmpdir(), "nyerast-cwd-test-"));
   try {
     syncHosts.run([], { homeDir: fakeHome, cwd: fakeCwd, skipInternalSync: true });
     assert.strictEqual(fs.existsSync(path.join(fakeHome, ".claude.json")), false);
@@ -695,7 +758,7 @@ function runHostSyncUninstallTests() {
     const parsedLiteralJsonc = uninstall.parseJsonc('{\n  // c\n  "a": "{x,}",\n  "b": "[1, ]",\n}');
     assert.deepStrictEqual(parsedLiteralJsonc, { a: "{x,}", b: "[1, ]" });
 
-    const claudeOnlyHome = fs.mkdtempSync(path.join(os.tmpdir(), "laporan-claude-only-"));
+    const claudeOnlyHome = fs.mkdtempSync(path.join(os.tmpdir(), "nyerast-claude-only-"));
     try {
       fs.mkdirSync(path.join(claudeOnlyHome, ".claude"), { recursive: true });
       syncHosts.run([], { homeDir: claudeOnlyHome, cwd: fakeCwd, packageRoot: npxFakeRoot, skipInternalSync: true });
@@ -705,7 +768,7 @@ function runHostSyncUninstallTests() {
       fs.rmSync(claudeOnlyHome, { recursive: true, force: true });
     }
 
-    const claudeDesktopOnlyHome = fs.mkdtempSync(path.join(os.tmpdir(), "laporan-claude-desktop-"));
+    const claudeDesktopOnlyHome = fs.mkdtempSync(path.join(os.tmpdir(), "nyerast-claude-desktop-"));
     try {
       fs.mkdirSync(path.join(claudeDesktopOnlyHome, ".config/Claude"), { recursive: true });
       syncHosts.run([], { homeDir: claudeDesktopOnlyHome, cwd: fakeCwd, packageRoot: npxFakeRoot, skipInternalSync: true });

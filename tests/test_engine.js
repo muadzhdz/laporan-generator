@@ -690,6 +690,224 @@ async function runTests() {
     );
     console.log("  ✔ [M5] Hardening checks passed (init safety/i18n/escaping, sync-hosts read-only/JSONC, build timeout)");
 
+    // Milestone 6: AC-1 (Typst special chars & 0/1/multi-author builds), AC-2 (init escaping/YAML/CLI/ID defaults), AC-3 (watch scheduler & images/)
+    const idDefaultDir = path.join(tmpRoot, "id-defaults-proj");
+    const idDefaultRes = runCli(["init", idDefaultDir, "--preset", "ui-skripsi"]);
+    assert.strictEqual(idDefaultRes.status, 0, idDefaultRes.stderr);
+    const idDefaultMeta = fs.readFileSync(path.join(idDefaultDir, "metadata.yml"), "utf8");
+    assert.strictEqual(idDefaultMeta.includes("University / Institution"), false, "ID preset init must localize institution placeholder");
+    assert.strictEqual(idDefaultMeta.includes("Author Name"), false, "ID preset init must localize author placeholder");
+    assert.strictEqual(idDefaultMeta.includes("Technical Documentation and Analysis"), false, "ID preset init must localize subtitle placeholder");
+
+    const enDefaultDir = path.join(tmpRoot, "en-defaults-proj");
+    const enDefaultRes = runCli(["init", enDefaultDir, "--preset", "thesis"]);
+    assert.strictEqual(enDefaultRes.status, 0, enDefaultRes.stderr);
+    const enDefaultMeta = fs.readFileSync(path.join(enDefaultDir, "metadata.yml"), "utf8");
+    assert.strictEqual(enDefaultMeta.includes('lang: "en"'), true);
+
+    const cliFlagsDir = path.join(tmpRoot, "cli-flags-proj");
+    const specialTitle = 'Riset "A & B" <v2> #1 [X] $y \\ z';
+    const cliFlagsRes = runCli([
+      "init", cliFlagsDir,
+      "--preset", "ui-skripsi",
+      "--title", specialTitle,
+      "--author", 'Budi "B" Santoso',
+      "--author-id", "22001122",
+      "--institution", 'Universitas "Nusantara": Lab',
+      "--faculty", "Fakultas Ilmu Komputer",
+      "--department", "Ilmu Komputer",
+      "--year", "2026"
+    ]);
+    assert.strictEqual(cliFlagsRes.status, 0, cliFlagsRes.stderr);
+    const cliMeta = fs.readFileSync(path.join(cliFlagsDir, "metadata.yml"), "utf8");
+    assert.ok(cliMeta.includes('institution: "Universitas \\"Nusantara\\": Lab"'), "CLI --institution must override ID default and escape quotes");
+    assert.ok(cliMeta.includes('faculty: "Fakultas Ilmu Komputer"'), "CLI --faculty must apply");
+    assert.ok(cliMeta.includes('department: "Ilmu Komputer"'), "CLI --department must apply");
+    assert.ok(cliMeta.includes('year: "2026"'), "CLI --year must apply");
+    assert.ok(cliMeta.includes('name: "Budi \\"B\\" Santoso"'), "CLI --author must apply");
+    assert.ok(cliMeta.includes('nim: "22001122"'), "CLI --author-id must apply");
+    const cliCover = fs.readFileSync(path.join(cliFlagsDir, "cover.md"), "utf8");
+    assert.ok(cliCover.includes("&amp;") || cliCover.includes("2026"), "Indonesian cover must be generated");
+
+    const coverXmlCheck = initMod.buildIndonesianCover(specialTitle, 'Mei & <2026> "Final" #1 [A] $x \\ y');
+    assert.ok(coverXmlCheck.includes("Mei &amp; &lt;2026&gt; &quot;Final&quot;"), "OpenXML date in cover.md must XML-escape &, <, >, \"");
+    assert.ok(coverXmlCheck.includes("\\#1 \\[A\\] \\$x \\\\ y"), "Typst block in cover.md must escape #, [, ], $, \\");
+
+    const mdEsc = initMod.escapeMdInline("Price $100 to $200 #1");
+    assert.ok(mdEsc.includes("\\$100") && mdEsc.includes("\\$200") && mdEsc.includes("\\#1"), "escapeMdInline must escape $ and #");
+
+    const dollarInitDir = path.join(tmpRoot, "dollar-replace-proj");
+    const dollarInitRes = runCli([
+      "init", dollarInitDir,
+      "--preset", "standard",
+      "--title", "Price $& and $1 from $100 to $200 #1",
+      "--author", "Alice $& Bob"
+    ]);
+    assert.strictEqual(dollarInitRes.status, 0, dollarInitRes.stderr);
+    const dollarMetaLines = fs.readFileSync(path.join(dollarInitDir, "metadata.yml"), "utf8").split(/\r?\n/);
+    assert.strictEqual(
+      dollarMetaLines.find((l) => l.startsWith("title:")),
+      'title: "Price $& and $1 from $100 to $200 #1"',
+      "replaceYamlKey must not expand JS $& or $1 replacement patterns"
+    );
+    assert.strictEqual(
+      dollarMetaLines.find((l) => l.trim().startsWith("- name:")),
+      '  - name: "Alice $& Bob"',
+      "author replacement must not expand JS $& replacement patterns"
+    );
+    const dollarCover = fs.readFileSync(path.join(dollarInitDir, "cover.md"), "utf8");
+    assert.ok(dollarCover.includes("Price \\$& and \\$1 from \\$100 to \\$200 \\#1"), "cover.md must escape $ and # without expanding $&");
+
+    const anchorYamlDir = path.join(tmpRoot, "anchor-yaml-proj");
+    fs.mkdirSync(anchorYamlDir, { recursive: true });
+    const fakeTplDir = path.join(tmpRoot, "fake-tpl-anchor");
+    fs.mkdirSync(path.join(fakeTplDir, "chapters"), { recursive: true });
+    fs.writeFileSync(path.join(fakeTplDir, "template.typ"), "#set page()\n", "utf8");
+    fs.writeFileSync(
+      path.join(fakeTplDir, "metadata.yml"),
+      [
+        "---",
+        "title: 'Old Single Title'",
+        "reviewer_name: 'Keep Reviewer'",
+        "department_nim: 'KEEP_DEPT_NIM'",
+        "author:",
+        "  - name: 'Old Author'",
+        "    nim: 000001",
+        "institution: Unquoted University",
+        "preset: standard",
+        "...",
+        ""
+      ].join("\n"),
+      "utf8"
+    );
+    fs.writeFileSync(path.join(fakeTplDir, "cover.md"), "# PREFACE {-}\n", "utf8");
+    fs.writeFileSync(path.join(fakeTplDir, "references.bib"), "", "utf8");
+    fs.writeFileSync(path.join(fakeTplDir, "logo.jpg"), "x", "utf8");
+    initMod.initProject({
+      targetDir: anchorYamlDir,
+      templateDir: fakeTplDir,
+      title: "New Title",
+      author: "New Author",
+      authorId: "998877",
+      institution: "New Uni",
+      silent: true
+    });
+    const patchedAnchorMeta = fs.readFileSync(path.join(anchorYamlDir, "metadata.yml"), "utf8");
+    assert.ok(patchedAnchorMeta.includes("reviewer_name: 'Keep Reviewer'"), "Unrelated reviewer_name must not be modified");
+    assert.ok(patchedAnchorMeta.includes("department_nim: 'KEEP_DEPT_NIM'"), "Unrelated department_nim must not be modified");
+    assert.ok(patchedAnchorMeta.includes('name: "New Author"'), "Single-quoted author name must be updated");
+    assert.ok(patchedAnchorMeta.includes('nim: "998877"'), "Unquoted author nim must be updated");
+    assert.ok(patchedAnchorMeta.includes('title: "New Title"'), "Single-quoted title must be updated");
+    assert.ok(patchedAnchorMeta.includes('institution: "New Uni"'), "Unquoted institution must be updated");
+
+    assert.strictEqual(typeof watchMod.createWatchScheduler, "function", "watch.js must export createWatchScheduler");
+    assert.strictEqual(typeof watchMod.collectWatchDirs, "function", "watch.js must export collectWatchDirs");
+    assert.ok(Array.isArray(watchMod.LEGACY_COMPAT_OUTPUTS), "watch.js must export LEGACY_COMPAT_OUTPUTS");
+
+    const watchTestDir = path.join(tmpRoot, "watch-dirs-test");
+    fs.mkdirSync(path.join(watchTestDir, "chapters"), { recursive: true });
+    assert.strictEqual(watchMod.collectWatchDirs(watchTestDir).some((d) => d.endsWith("images")), false);
+    fs.mkdirSync(path.join(watchTestDir, "images"), { recursive: true });
+    assert.strictEqual(watchMod.collectWatchDirs(watchTestDir).some((d) => d.endsWith("images")), true);
+
+    const buildCalls = [];
+    let failOnce = true;
+    const scheduler = watchMod.createWatchScheduler({
+      debounceMs: 15,
+      buildFn: (changed) => {
+        buildCalls.push(changed);
+        if (buildCalls.length === 1) {
+          scheduler.trigger("chapters/edit-during-1.md");
+          scheduler.trigger("chapters/edit-during-2.md");
+          scheduler.trigger("Document.pdf");
+        }
+        if (failOnce) {
+          failOnce = false;
+          throw new Error("transient failure");
+        }
+      }
+    });
+    scheduler.trigger("chapters/initial.md");
+    await new Promise((resolve) => setTimeout(resolve, 140));
+    scheduler.dispose();
+    assert.strictEqual(buildCalls.length, 2, "Multiple edits during a failed build must coalesce into 1 follow-up rebuild and release lock");
+    assert.strictEqual(buildCalls[1], "chapters/edit-during-2.md");
+
+    const hasPandoc = spawnSync("pandoc", ["--version"], { stdio: "ignore" }).status === 0;
+    const hasTypst = spawnSync("typst", ["--version"], { stdio: "ignore" }).status === 0;
+    if (hasPandoc && hasTypst) {
+      const specialBuildDir = path.join(tmpRoot, "special-typst-build");
+      const sbInit = runCli(["init", specialBuildDir, "--preset", "standard"]);
+      assert.strictEqual(sbInit.status, 0, sbInit.stderr);
+      fs.writeFileSync(
+        path.join(specialBuildDir, "metadata.yml"),
+        [
+          "---",
+          'title: "Analysis of \\"Smart Campus\\" & Systems <v2> [A] #1 $x \\\\ path"',
+          'subtitle: "Phase \\"One\\" [Beta] #2"',
+          "author:",
+          '  - name: "Alice \\"A.\\" Smith"',
+          '    nim: "1001"',
+          '  - name: "Bob #2 [Lead]"',
+          '    nim: "1002"',
+          'date: "2026"',
+          'faculty: "Faculty of \\"CS\\" & AI"',
+          'institution: "Institute of \\"Science\\" [Tech]"',
+          'year: "2026"',
+          'preset: "standard"',
+          'lang: "en"',
+          "...",
+          ""
+        ].join("\n"),
+        "utf8"
+      );
+      buildMod.buildPdf(specialBuildDir);
+      assert.ok(fs.existsSync(path.join(specialBuildDir, "Document.pdf")), "Quoted/special-char multi-author PDF must compile");
+      buildMod.buildDocx(specialBuildDir);
+      assert.ok(fs.existsSync(path.join(specialBuildDir, "Document.docx")), "Quoted/special-char multi-author DOCX must compile");
+
+      fs.writeFileSync(
+        path.join(specialBuildDir, "metadata.yml"),
+        [
+          "---",
+          'title: "Single \\"Author\\" #Test"',
+          "author:",
+          '  - name: "Jane \\"J\\" Doe"',
+          '    nim: "2001"',
+          'faculty: "Science"',
+          'institution: "Uni"',
+          'year: "2026"',
+          'preset: "standard"',
+          'lang: "en"',
+          "...",
+          ""
+        ].join("\n"),
+        "utf8"
+      );
+      buildMod.buildPdf(specialBuildDir);
+      assert.ok(fs.existsSync(path.join(specialBuildDir, "Document.pdf")), "Single quoted author PDF must compile");
+
+      fs.writeFileSync(
+        path.join(specialBuildDir, "metadata.yml"),
+        [
+          "---",
+          'title: "Zero \\"Author\\" #Test"',
+          'faculty: "Science"',
+          'institution: "Uni"',
+          'year: "2026"',
+          'preset: "standard"',
+          'lang: "en"',
+          "...",
+          ""
+        ].join("\n"),
+        "utf8"
+      );
+      buildMod.buildPdf(specialBuildDir);
+      assert.ok(fs.existsSync(path.join(specialBuildDir, "Document.pdf")), "Zero-author PDF must compile");
+      console.log("  ✔ [M6] Typst special-char + 0/1/multi-author PDF & DOCX compilation passed");
+    }
+    console.log("  ✔ [M6] Init escaping/YAML/CLI/ID defaults and watch scheduler tests passed");
+
     console.log("\nAll Nyerast engine and CLI tests passed!");
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });

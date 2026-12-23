@@ -455,15 +455,21 @@ class TestFrontMatterOptIn(unittest.TestCase):
 
 class TestAuditForensics(unittest.TestCase):
     def test_audit_forensics_execution(self):
+        chapters_dir = os.path.join(ROOT_DIR, "templates/default/chapters")
+        expected_md = [
+            f for f in os.listdir(chapters_dir)
+            if f.endswith(".md") and os.path.isfile(os.path.join(chapters_dir, f))
+        ]
         proc = subprocess.run(
-            [sys.executable, os.path.join(ROOT_DIR, "scripts/audit-forensics.py"), os.path.join(ROOT_DIR, "templates/default/chapters"), "--json"],
+            [sys.executable, os.path.join(ROOT_DIR, "scripts/audit-forensics.py"), chapters_dir, "--json"],
             capture_output=True,
             text=True
         )
         self.assertEqual(proc.returncode, 0, f"audit-forensics.py failed: {proc.stderr}")
         data = json.loads(proc.stdout)
         self.assertIn("summary", data)
-        self.assertEqual(data["summary"]["total_files"], 5)
+        self.assertGreaterEqual(len(expected_md), 1)
+        self.assertEqual(data["summary"]["total_files"], len(expected_md))
         self.assertIn("files", data)
 
     def test_writing_pattern_score(self):
@@ -710,7 +716,7 @@ class TestReleaseAndManifestAlignment(unittest.TestCase):
 
         with open(os.path.join(ROOT_DIR, "Dockerfile"), "r", encoding="utf-8") as f:
             dockerfile = f.read()
-        self.assertIn("nodejs", dockerfile)
+        self.assertIn("FROM node:22-bookworm-slim", dockerfile)
 
         import shutil
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -1153,6 +1159,109 @@ class TestReleaseAndManifestAlignment(unittest.TestCase):
                 self.assertTrue(os.path.isfile(dst), f"Missing synced reference: {rel}")
                 with open(src, "rb") as fs, open(dst, "rb") as fd:
                     self.assertEqual(fs.read(), fd.read(), f"Drift in synced reference: {rel}")
+
+
+class TestMilestone6Hardening(unittest.TestCase):
+    def test_dockerfile_uses_node22_bookworm(self):
+        with open(os.path.join(ROOT_DIR, "Dockerfile"), "r", encoding="utf-8") as f:
+            docker = f.read()
+        self.assertIn("FROM node:22-bookworm-slim", docker)
+        self.assertNotIn("FROM ubuntu:22.04", docker)
+        self.assertNotRegex(docker, r"apt-get install[\s\S]*?\bnodejs\b")
+
+    def test_finalize_docx_explicit_indonesian_chapter2_keywords(self):
+        for heading in ("DASAR TEORI", "KAJIAN PUSTAKA", "TINJAUAN TEORI", "KAJIAN TEORI"):
+            self.assertEqual(
+                finalize_docx.classify(heading),
+                "decimal-start",
+                f"Expected {heading} to classify directly as decimal-start",
+            )
+
+    def test_legacy_compat_outputs_named_explicitly(self):
+        for rel in ("lib/clean.js", "lib/view.js", "lib/watch.js"):
+            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                src = f.read()
+            self.assertIn("LEGACY_COMPAT_OUTPUTS", src, f"{rel} should name LEGACY_COMPAT_OUTPUTS")
+
+    def test_test_sh_t30_and_example01_and_mcp_prefixes(self):
+        with open(os.path.join(ROOT_DIR, "test.sh"), "r", encoding="utf-8") as f:
+            test_sh = f.read()
+        for ex in (
+            "examples/01-Skripsi-Nasional",
+            "examples/02-Makalah-Kuliah",
+            "examples/03-Jurnal-UAJY-IEEE",
+            "examples/04-Global-Thesis-EN",
+            "examples/05-IEEE-Paper-EN",
+        ):
+            self.assertIn(ex, test_sh, f"test.sh T30 must check {ex}")
+
+        with open(
+            os.path.join(ROOT_DIR, "examples", "01-Skripsi-Nasional", "chapters", "bab3-metodologi.md"),
+            "r",
+            encoding="utf-8",
+        ) as f:
+            bab3 = f.read()
+        self.assertNotIn("Laporan.pdf", bab3)
+        self.assertNotIn("Laporan.docx", bab3)
+        self.assertIn("Document.pdf", bab3)
+        self.assertIn("Document.docx", bab3)
+
+        with open(os.path.join(ROOT_DIR, "tests", "test_mcp.js"), "r", encoding="utf-8") as f:
+            mcp_test = f.read()
+        for legacy in ("laporan-mcp-test-", "laporan-hosts-test-", "laporan-cwd-test-", "laporan-claude-"):
+            self.assertNotIn(legacy, mcp_test, f"tests/test_mcp.js still uses legacy prefix {legacy}")
+
+    def test_mcp_protocol_docs_and_ael_memory(self):
+        for rel in ("README.md", "docs/troubleshooting.md"):
+            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                txt = f.read()
+            for ver in ("2024-11-05", "2025-03-26", "2025-06-18"):
+                self.assertIn(ver, txt, f"{rel} must document MCP protocol version {ver}")
+
+        with open(os.path.join(ROOT_DIR, ".ai-engineering-loop", "lessons.md"), "r", encoding="utf-8") as f:
+            lessons = f.read()
+        self.assertRegex(lessons, r"\|\s*202\d-\d{2}-\d{2}\s*\|")
+
+        with open(os.path.join(ROOT_DIR, ".ai-engineering-loop", "verification.md"), "r", encoding="utf-8") as f:
+            verif = f.read()
+        for cmd_part in ("scripts/test_scripts.py", "tests/test_engine.js", "tests/test_mcp.js", "validate-preset.py"):
+            self.assertIn(cmd_part, verif)
+
+    def test_nyerast_logo_assets_readme_and_sync(self):
+        required_svgs = (
+            "assets/nyerast-icon-light.svg",
+            "assets/nyerast-icon-dark.svg",
+            "assets/nyerast-lockup-light.svg",
+            "assets/nyerast-lockup-dark.svg",
+            "assets/nyerast-banner-a-light.svg",
+            "assets/nyerast-banner-a-dark.svg",
+            "assets/nyerast-banner-a2-light.svg",
+            "assets/nyerast-banner-a2-dark.svg",
+            "assets/nyerast-banner-b-light.svg",
+            "assets/nyerast-banner-b-dark.svg",
+        )
+        for rel in required_svgs:
+            full = os.path.join(ROOT_DIR, rel)
+            self.assertTrue(os.path.isfile(full), f"Missing SVG asset: {rel}")
+            with open(full, "r", encoding="utf-8") as f:
+                svg = f.read()
+            self.assertIn("<svg", svg)
+            self.assertNotIn("<rect", svg, f"Transparent SVG asset {rel} must not embed a background rect")
+
+        with open(os.path.join(ROOT_DIR, "README.md"), "r", encoding="utf-8") as f:
+            readme = f.read()
+        self.assertIn("<picture>", readme)
+        self.assertIn("assets/nyerast-lockup-dark.svg", readme)
+        self.assertIn("assets/nyerast-lockup-light.svg", readme)
+
+        with open(os.path.join(ROOT_DIR, "templates/default/logo.jpg"), "rb") as f:
+            tpl_logo = f.read()
+        with open(os.path.join(ROOT_DIR, "examples/04-Global-Thesis-EN/logo.jpg"), "rb") as f:
+            ex4_logo = f.read()
+        with open(os.path.join(ROOT_DIR, ".agents/skills/nyerast/resources/logo.jpg"), "rb") as f:
+            skill_logo = f.read()
+        self.assertEqual(tpl_logo, ex4_logo)
+        self.assertEqual(tpl_logo, skill_logo)
 
 
 if __name__ == "__main__":

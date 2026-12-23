@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" fill="none">
+  <g transform="translate(232, 177) scale(0.56)" fill="#FFFFFF">
+    <path d="M 174.32 87.36 A 17.00 17.00 0 0 1 189.12 62.00 L 322.88 62.00 A 17.00 17.00 0 0 1 337.68 87.36 L 269.06 208.87 A 15.00 15.00 0 0 1 242.94 208.87 Z"/>
+    <path d="M 174.32 87.36 A 17.00 17.00 0 0 1 189.12 62.00 L 322.88 62.00 A 17.00 17.00 0 0 1 337.68 87.36 L 269.06 208.87 A 15.00 15.00 0 0 1 242.94 208.87 Z" transform="rotate(90 256 256)"/>
+    <path d="M 174.32 87.36 A 17.00 17.00 0 0 1 189.12 62.00 L 322.88 62.00 A 17.00 17.00 0 0 1 337.68 87.36 L 269.06 208.87 A 15.00 15.00 0 0 1 242.94 208.87 Z" transform="rotate(180 256 256)"/>
+    <path d="M 174.32 87.36 A 17.00 17.00 0 0 1 189.12 62.00 L 322.88 62.00 A 17.00 17.00 0 0 1 337.68 87.36 L 269.06 208.87 A 15.00 15.00 0 0 1 242.94 208.87 Z" transform="rotate(270 256 256)"/>
+  </g>
+  <text x="550" y="362" fill="#FFFFFF" font-family="Inter, 'Plus Jakarta Sans', 'Noto Sans', 'DejaVu Sans', sans-serif" font-size="122" font-weight="700" letter-spacing="-3.6">Nyerast</text>
+</svg>

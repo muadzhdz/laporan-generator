@@ -1,8 +1,10 @@
 <p align="center">
-  <img src="templates/default/logo.jpg" alt="Nyerast" width="140" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/nyerast-lockup-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/nyerast-lockup-light.svg" />
+    <img src="assets/nyerast-lockup-light.svg" alt="Nyerast" width="420" />
+  </picture>
 </p>
-
-<h1 align="center">Nyerast</h1>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/nyerast"><img src="https://img.shields.io/npm/v/nyerast?style=flat-square&color=cb3837&logo=npm" alt="npm version" /></a>
@@ -65,7 +67,7 @@ node bin/nyerast.js build templates/default
 
 ## MCP Integration
 
-Auto-register detected AI hosts with `npx nyerast sync-hosts`, or add Nyerast manually to your MCP client configuration:
+Auto-register detected AI hosts with `npx nyerast sync-hosts`, or add Nyerast manually to your MCP client configuration (supports MCP `initialize` protocol versions `2024-11-05`, `2025-03-26`, and `2025-06-18` with automatic fallback to `2024-11-05`):
 
 ```json
 {

@@ -8,6 +8,7 @@
     "nyerast-mcp": "bin/mcp-server.js"
   },
   "files": [
+    "assets/",
     "bin/",
     "lib/",
     ".agents/",

@@ -1,7 +1,9 @@
 # Project Verification Commands
 
 ## Discovered Verification Commands
-- **test_unit**: `npm test`
+- **test_unit**: `python3 scripts/test_scripts.py && python3 scripts/validate-preset.py --all && node tests/test_engine.js`
+- **test_integration**: `nix develop --command bash -lc './test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'`
+- **package_check**: `npm pack --dry-run --cache /tmp/npm-cache-nyerast`
 
 
 

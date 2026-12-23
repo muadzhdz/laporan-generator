@@ -67,6 +67,9 @@ function showHelp() {
 
   COMMON OPTIONS:
     --preset <id>           Select a preset during init (e.g. standard, thesis, ui-skripsi)
+    --title <text>          Set manuscript title during init
+    --author <name>         Set primary author name during init (--author-id for student/staff ID)
+    --institution <name>    Set institution during init (--faculty, --department, --year)
     --eject-template        Copy template.typ, docx.lua, reference.docx, and CSL styles locally
     --overwrite-author-files  Explicitly overwrite existing author files during init
     --strict            Fail audit when heuristic writing-pattern score exceeds 15

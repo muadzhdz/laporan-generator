@@ -1,4 +1,4 @@
-FROM ubuntu:22.04
+FROM node:22-bookworm-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -8,7 +8,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     unzip \
     imagemagick \
     inotify-tools \
-    nodejs \
     python3 \
     poppler-utils \
     ca-certificates \

@@ -25,7 +25,7 @@ Pengembangan sistem **Laporan Generator** dirancang dengan prinsip modularitas t
             |                                               |
             v                                               v
 +---------------------------------------+ +-------------------------------+
-|             Laporan.pdf               | |          Laporan.docx         |
+|             Document.pdf              | |          Document.docx        |
 | (Clean Vector, APA Style, Typst)      | | (Roman Front, Arabic Body)    |
 +---------------------------------------+ +-------------------------------+
 ```

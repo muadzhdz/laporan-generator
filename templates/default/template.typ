@@ -1,6 +1,26 @@
+#let content-to-str(it) = {
+  if type(it) == str {
+    it
+  } else if it == none {
+    ""
+  } else if it.has("text") {
+    it.text
+  } else if it.has("children") {
+    it.children.map(content-to-str).join()
+  } else if it.has("body") {
+    content-to-str(it.body)
+  } else if it == [ ] or it.func() == linebreak or it.func() == parbreak {
+    " "
+  } else if it.func() == smartquote {
+    if it.double { "\"" } else { "'" }
+  } else {
+    ""
+  }
+}
+
 #set document(
-  title: "$title$",
-  author: ($for(author)$"$author.name$"$sep$,$endfor$),
+  title: content-to-str([$title$]),
+  author: ($for(author)$content-to-str([$author.name$]),$endfor$),
 )
 
 $if(margin_top)$
@@ -224,7 +244,7 @@ $endif$
 }
 
 #let title-lines = layout(size => {
-  let t = upper("$title$".replace("\n", " ").replace("\r", " "))
+  let t = upper(content-to-str([$title$]).replace("\n", " ").replace("\r", " "))
   let lines = if measure(text(t, size: 14pt, weight: "bold")).width <= size.width {
     (t,)
   } else {
@@ -318,7 +338,7 @@ $endif$
 $if(subtitle)$
 #v(0.3cm)
 #align(center)[
-  #text(size: 14pt, weight: "bold")[#upper("$subtitle$".replace("\n", " "))]
+  #text(size: 14pt, weight: "bold")[#upper(content-to-str([$subtitle$]).replace("\n", " "))]
 ]
 $endif$
 $if(course)$
@@ -357,11 +377,11 @@ $endfor$
 
 #v(1fr)
 #align(center)[
-  #text(size: 14pt, weight: "bold")[#upper("$faculty$".replace("\n", " "))]
+  #text(size: 14pt, weight: "bold")[#upper(content-to-str([$faculty$]).replace("\n", " "))]
   #linebreak()
-  #text(size: 14pt, weight: "bold")[#upper("$institution$".replace("\n", " "))]
+  #text(size: 14pt, weight: "bold")[#upper(content-to-str([$institution$]).replace("\n", " "))]
   #linebreak()
-  #text(size: 14pt, weight: "bold")[#upper("$year$".replace("\n", " "))]
+  #text(size: 14pt, weight: "bold")[#upper(content-to-str([$year$]).replace("\n", " "))]
 ]
 #v(1cm)
 

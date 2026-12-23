@@ -719,8 +719,8 @@ if [ -x "examples/build_examples.sh" ]; then
 else
   fail "examples/build_examples.sh is not executable"
 fi
-if [ -d "examples/01-Skripsi-Nasional" ] && [ -d "examples/02-Makalah-Kuliah" ] && [ -d "examples/03-Jurnal-UAJY-IEEE" ]; then
-  pass "All 3 sample document projects present"
+if [ -d "examples/01-Skripsi-Nasional" ] && [ -d "examples/02-Makalah-Kuliah" ] && [ -d "examples/03-Jurnal-UAJY-IEEE" ] && [ -d "examples/04-Global-Thesis-EN" ] && [ -d "examples/05-IEEE-Paper-EN" ]; then
+  pass "All 5 sample document projects present"
 else
   fail "Sample document projects incomplete"
 fi

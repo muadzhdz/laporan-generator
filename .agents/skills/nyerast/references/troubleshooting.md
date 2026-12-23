@@ -133,6 +133,7 @@ FAIL: Max writing-pattern score (28) exceeds strict threshold (15)
 2. Re-sync host configurations with `npx nyerast sync-hosts`.
 3. Remove legacy `laporan-generator` MCP registrations cleanly via `npx nyerast uninstall` before re-running `npx nyerast sync-hosts`.
 4. Confirm `nyerast mcp` writes only JSON-RPC 2.0 frames to `stdout` (any manual test can pipe an `initialize` request over stdio or run `node tests/test_mcp.js`).
+5. **Protocol Version Negotiation**: Nyerast's MCP server supports `initialize` protocol versions `2024-11-05`, `2025-03-26`, and `2025-06-18`, falling back to `2024-11-05` if an unknown or omitted client version is sent.
 
 ---
 
