@@ -63,17 +63,27 @@ async function runMcpTest() {
     id: 1,
     method: "initialize",
     params: {
-      protocolVersion: "2024-11-05",
+      protocolVersion: "2025-03-26",
       capabilities: {},
       clientInfo: { name: "test-client", version: "1.0.0" }
     }
   });
   const initRes = await waitForResponse(1);
   assert.strictEqual(initRes.jsonrpc, "2.0");
+  assert.strictEqual(initRes.result.protocolVersion, "2025-03-26");
   assert.ok(initRes.result.serverInfo);
   assert.strictEqual(initRes.result.serverInfo.name, "nyerast");
   assert.strictEqual(initRes.result.serverInfo.version, "0.1.0");
-  console.log("  ✔ [OK] initialize response valid");
+
+  send({
+    jsonrpc: "2.0",
+    id: 101,
+    method: "initialize",
+    params: { protocolVersion: "2099-01-01", capabilities: {} }
+  });
+  const fallbackInitRes = await waitForResponse(101);
+  assert.strictEqual(fallbackInitRes.result.protocolVersion, "2024-11-05");
+  console.log("  ✔ [OK] initialize negotiates supported protocolVersion and falls back safely");
 
   send({
     jsonrpc: "2.0",
@@ -314,10 +324,71 @@ async function runMcpTest() {
   const buildData = JSON.parse(buildRes.result.content[0].text);
   assert.strictEqual(buildData.status, "SUCCESS");
   assert.strictEqual(buildData.outputName, "Document");
+  assert.deepStrictEqual(buildData.requestedFormats, ["pdf", "docx"]);
+  assert.deepStrictEqual(buildData.formatStatus, { pdf: "built", docx: "built" });
   assert.strictEqual(path.basename(buildData.pdfPath), "Document.pdf");
   assert.strictEqual(path.basename(buildData.docxPath), "Document.docx");
   assert.strictEqual(buildData.pdfGenerated, true);
   assert.strictEqual(buildData.docxGenerated, true);
+
+  send({
+    jsonrpc: "2.0",
+    id: 150,
+    method: "tools/call",
+    params: {
+      name: "nyerast_build",
+      arguments: { target_dir: testProject, format: "pdf" }
+    }
+  });
+  const pdfOnlyRes = await waitForResponse(150, 120000);
+  const pdfOnlyData = JSON.parse(pdfOnlyRes.result.content[0].text);
+  assert.deepStrictEqual(pdfOnlyData.requestedFormats, ["pdf"]);
+  assert.deepStrictEqual(pdfOnlyData.formatStatus, { pdf: "built", docx: "not_requested" });
+  assert.strictEqual(pdfOnlyData.pdfGenerated, true);
+  assert.strictEqual(pdfOnlyData.docxGenerated, false, "Stale unrequested DOCX must not be reported as docxGenerated: true");
+
+  send({
+    jsonrpc: "2.0",
+    id: 151,
+    method: "tools/call",
+    params: {
+      name: "nyerast_presets",
+      arguments: { action: "get" }
+    }
+  });
+  const missingPresetNameRes = await waitForResponse(151);
+  assert.strictEqual(missingPresetNameRes.result.isError, true);
+  assert.match(missingPresetNameRes.result.content[0].text, /Missing preset_name/i);
+
+  const guardChapter = path.join(testProject, "chapters/chapter1-introduction.md");
+  fs.writeFileSync(guardChapter, "# INTRODUCTION\n\nMCP GUARDED PROSE\n", "utf8");
+  send({
+    jsonrpc: "2.0",
+    id: 152,
+    method: "tools/call",
+    params: {
+      name: "nyerast_init",
+      arguments: { target_dir: testProject, force: true }
+    }
+  });
+  const mcpForceGuardRes = await waitForResponse(152);
+  const mcpForceGuardData = JSON.parse(mcpForceGuardRes.result.content[0].text);
+  assert.strictEqual(mcpForceGuardData.success, false);
+  assert.ok(fs.readFileSync(guardChapter, "utf8").includes("MCP GUARDED PROSE"));
+
+  send({
+    jsonrpc: "2.0",
+    id: 153,
+    method: "tools/call",
+    params: {
+      name: "nyerast_init",
+      arguments: { target_dir: testProject, overwrite_author_files: true }
+    }
+  });
+  const mcpOverwriteRes = await waitForResponse(153);
+  const mcpOverwriteData = JSON.parse(mcpOverwriteRes.result.content[0].text);
+  assert.strictEqual(mcpOverwriteData.success, true);
+  assert.strictEqual(fs.readFileSync(guardChapter, "utf8").includes("MCP GUARDED PROSE"), false);
 
   const unsafeMcpProject = path.join(tempRoot, "unsafe-mcp-output");
   fs.mkdirSync(path.join(unsafeMcpProject, "chapters"), { recursive: true });

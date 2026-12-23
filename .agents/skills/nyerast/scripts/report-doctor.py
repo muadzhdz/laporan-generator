@@ -82,7 +82,7 @@ def check_citations(bib_path, markdown_files):
     return bib_keys, cited_keys, missing_keys, orphan_keys
 
 
-def check_images(markdown_files):
+def check_images(markdown_files, base_dir=None):
     broken_images = []
     total_images = 0
     for mf in markdown_files:
@@ -102,9 +102,59 @@ def check_images(markdown_files):
                     clean_path = img_path.split()[0].strip("<>\"'")
                     if clean_path.startswith(("http://", "https://", "data:")):
                         continue
-                    if not os.path.isfile(clean_path):
+                    candidate = clean_path
+                    if base_dir and not os.path.isabs(clean_path):
+                        candidate = os.path.join(base_dir, clean_path)
+                    if not os.path.isfile(candidate):
                         broken_images.append((clean_path, os.path.basename(mf), line_no))
     return total_images, broken_images
+
+
+def load_known_metadata_keys(pkg_root=None):
+    known = {
+        "title", "subtitle", "author", "lecturer", "lecturer_label", "course",
+        "institution", "faculty", "department", "city", "year", "date", "preset",
+        "margin_preset", "doc_type", "citation_style", "csl", "lang", "output_name",
+        "list_of_figures", "list_of_tables", "daftar_gambar", "daftar_tabel",
+        "abstract_id", "keywords_id", "abstract_en", "keywords_en", "approval",
+        "bibliography", "reference-section-title", "toc_title", "lof_title",
+        "lot_title", "figure_supplement", "table_supplement", "listing_supplement",
+    }
+    root = pkg_root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    schema_candidates = [
+        os.path.join(root, "docs", "metadata.schema.json"),
+        os.path.join(root, ".agents", "skills", "nyerast", "references", "metadata.schema.json"),
+    ]
+    for sp in schema_candidates:
+        if os.path.isfile(sp):
+            try:
+                with open(sp, "r", encoding="utf-8") as f:
+                    schema = json.load(f)
+                known.update(schema.get("properties", {}).keys())
+                break
+            except Exception:
+                pass
+    return known
+
+
+def check_metadata_keys(meta_path, pkg_root=None):
+    if not os.path.isfile(meta_path):
+        return []
+    known = load_known_metadata_keys(pkg_root)
+    unknown = []
+    with open(meta_path, "r", encoding="utf-8", errors="ignore") as f:
+        for raw_line in f:
+            line = raw_line.rstrip("\r\n")
+            if not line.strip() or line.strip().startswith("#") or line.strip() in ("---", "..."):
+                continue
+            if line[0].isspace():
+                continue
+            m = re.match(r"^([A-Za-z0-9_-]+)\s*:(.*)$", line)
+            if m:
+                key = m.group(1)
+                if key not in known and key not in unknown:
+                    unknown.append(key)
+    return unknown
 
 
 def check_style_anomalies(markdown_files):
@@ -146,8 +196,6 @@ def main():
             target_dir = pkg_tpl
         elif os.path.isfile(os.path.join(pkg_root, "metadata.yml")):
             target_dir = pkg_root
-
-    os.chdir(target_dir)
 
     if not json_mode:
         print(f"{CYAN}{BOLD}")
@@ -193,7 +241,7 @@ def main():
     file_status = []
 
     for rf in author_files:
-        exists = os.path.isfile(rf)
+        exists = os.path.isfile(os.path.join(target_dir, rf))
         file_status.append({"file": rf, "found": exists, "source": "local" if exists else None})
         if not json_mode:
             if exists:
@@ -204,7 +252,7 @@ def main():
             errors += 1
 
     for ef in engine_files:
-        local_exists = os.path.isfile(ef)
+        local_exists = os.path.isfile(os.path.join(target_dir, ef))
         bundled_exists = os.path.isfile(os.path.join(pkg_tpl, ef)) or os.path.isfile(os.path.join(pkg_root, ".agents", "skills", "nyerast", "resources", ef))
         exists = local_exists or bundled_exists
         source = "local" if local_exists else ("bundled" if bundled_exists else None)
@@ -219,7 +267,14 @@ def main():
         if not exists:
             errors += 1
 
-    chapter_files = sorted(glob.glob("chapters/*.md"))
+    unknown_meta_keys = check_metadata_keys(os.path.join(target_dir, "metadata.yml"), pkg_root)
+    if unknown_meta_keys:
+        for uk in unknown_meta_keys:
+            if not json_mode:
+                print(f"    {YELLOW}[WARN]{NC} Unknown metadata.yml key: '{uk}' (check docs/metadata-schema.md)")
+            warnings += 1
+
+    chapter_files = sorted(glob.glob(os.path.join(target_dir, "chapters", "*.md")))
     if not json_mode:
         if chapter_files:
             print(f"    {GREEN}[OK]{NC} Directory chapters/ ({len(chapter_files)} chapters found)")
@@ -232,7 +287,7 @@ def main():
 
     if not json_mode:
         print(f"  {BLUE}{BOLD}[3/4] Citations & Bibliography Integrity{NC}")
-    bib_keys, cited_keys, missing_keys, orphan_keys = check_citations("references.bib", chapter_files)
+    bib_keys, cited_keys, missing_keys, orphan_keys = check_citations(os.path.join(target_dir, "references.bib"), chapter_files)
     if not json_mode:
         print(f"    * Total .bib entries    : {len(bib_keys)}")
         print(f"    * Unique cited keys     : {len(cited_keys)}")
@@ -259,7 +314,7 @@ def main():
 
     if not json_mode:
         print(f"  {BLUE}{BOLD}[4/4] Images & Typography Anomalies{NC}")
-    total_imgs, broken_imgs = check_images(chapter_files)
+    total_imgs, broken_imgs = check_images(chapter_files, base_dir=target_dir)
     if broken_imgs:
         for p, f, l in broken_imgs:
             if not json_mode:
@@ -288,9 +343,10 @@ def main():
             "score": score,
             "errors_count": errors,
             "warnings_count": warnings,
-            "target_dir": os.getcwd(),
+            "target_dir": target_dir,
             "dependencies": dep_list,
             "required_files": file_status,
+            "unknown_metadata_keys": unknown_meta_keys,
             "chapters_count": len(chapter_files),
             "chapters": [os.path.basename(c) for c in chapter_files],
             "citations": {

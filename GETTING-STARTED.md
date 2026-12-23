@@ -113,7 +113,7 @@ Or add the stdio MCP server manually to your client config:
 - `nyerast_doctor`: Inspect project structure, local assets, syntax, and citation keys.
 - `nyerast_audit`: Run heuristic writing-pattern checks (`pattern_score`; not an AI detector).
 - `nyerast_stats`: Compute word count, chapters, tables, equations, citations, and estimated pages.
-- `nyerast_import`: Extract `.docx`, `.pdf`, `.pptx`, or `.xlsx` files into Markdown chapters.
+- `nyerast_import`: Extract `.docx`/`.txt`/`.md` natively, or `.pdf`/`.pptx`/`.xlsx` when optional `pip install markitdown` is installed.
 - `nyerast_build`: Compile `Document.pdf` and `Document.docx` (or configured `output_name`).
 
 ---

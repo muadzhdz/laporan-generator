@@ -10,7 +10,7 @@
 2. Open the package page → **Settings** → **Trusted Publisher**.
 3. Select **GitHub Actions** and configure:
    - **Organization or user**: `muadzhdz`
-   - **Repository**: `laporan-generator` *(or updated repo slug if renamed)*
+   - **Repository**: `nyerast`
    - **Workflow filename**: `release.yml`
    - **Environment**: *(leave blank)*
 4. Enable direct publishing (`npm publish`) for this trusted publisher.

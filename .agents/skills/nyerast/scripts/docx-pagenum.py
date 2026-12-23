@@ -35,16 +35,18 @@ def page_count(pdf):
 
 
 def page_texts(pdf):
-    n = page_count(pdf)
+    out = subprocess.check_output(
+        ["pdftotext", "-layout", pdf, "-"],
+        text=True,
+        timeout=30,
+    )
+    raw_pages = out.split("\x0c")
+    if raw_pages and not raw_pages[-1].strip():
+        raw_pages = raw_pages[:-1]
     pages = {}
-    for p in range(1, n + 1):
-        out = subprocess.check_output(
-            ["pdftotext", "-f", str(p), "-l", str(p), "-layout", pdf, "-"],
-            text=True,
-            timeout=15,
-        )
-        lines = [l.strip() for l in out.splitlines() if l.strip()]
-        pages[p] = lines
+    for idx, chunk in enumerate(raw_pages, start=1):
+        lines = [l.strip() for l in chunk.splitlines() if l.strip()]
+        pages[idx] = lines
     return pages
 
 

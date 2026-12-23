@@ -6,7 +6,7 @@ _nyerast() {
         'build:Compile PDF and Word DOCX simultaneously'
         'pdf:Compile PDF via Typst engine'
         'docx:Compile Microsoft Word DOCX'
-        'view:Open Laporan.pdf in system viewer'
+        'view:Open Document.pdf in system viewer'
         'watch:Watch project files and rebuild PDF'
         'clean:Remove generated build artifacts'
         'doctor:Audit dependencies, images, syntax, and citations'
@@ -26,7 +26,7 @@ _nyerast() {
         'version:Print CLI version'
         'help:Show help message'
     )
-    presets=(standard skripsi-4433 ui-skripsi itb-ta ugm-skripsi its-skripsi unpad-skripsi ub-skripsi undip-skripsi unair-skripsi ipb-ppki telkom-ta jurnal-uajy jurnal-standar)
+    presets=(standard academic-standard thesis ieee-paper apa7-paper skripsi-4433 ui-skripsi itb-ta ugm-skripsi its-skripsi unpad-skripsi ub-skripsi undip-skripsi unair-skripsi ipb-ppki telkom-ta jurnal-uajy jurnal-standar)
     preset_subcmds=(
         'list:List all presets'
         'show:Show preset YAML details'

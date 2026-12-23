@@ -66,8 +66,9 @@ function showHelp() {
     uninstall           Remove Nyerast (and legacy laporan) AI host integrations
 
   COMMON OPTIONS:
-    --preset <id>       Select a preset during init (e.g. standard, itb-ta, jurnal-uajy)
-    --eject-template    Copy template.typ, docx.lua, reference.docx, and CSL styles locally
+    --preset <id>           Select a preset during init (e.g. standard, thesis, ui-skripsi)
+    --eject-template        Copy template.typ, docx.lua, reference.docx, and CSL styles locally
+    --overwrite-author-files  Explicitly overwrite existing author files during init
     --strict            Fail audit when heuristic writing-pattern score exceeds 15
     --json              Emit machine-readable JSON output
     --all               Include all Markdown files or all supported AI hosts
@@ -110,7 +111,7 @@ switch (command) {
     require("../lib/setup").run(args.slice(1));
     break;
   case "init":
-    require("../lib/init").run(args.slice(1));
+    process.exit(require("../lib/init").run(args.slice(1)));
     break;
   case "import":
   case "ingest":

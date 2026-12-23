@@ -8,7 +8,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     unzip \
     imagemagick \
     inotify-tools \
-    make \
     nodejs \
     python3 \
     poppler-utils \
@@ -33,6 +32,18 @@ RUN ARCH=$(dpkg --print-architecture) && \
     mv "/tmp/${TYPST_DIR}/typst" /usr/local/bin/typst && \
     rm -rf /tmp/typst.tar.xz "/tmp/${TYPST_DIR}"
 
+COPY package.json /opt/nyerast/
+COPY bin /opt/nyerast/bin
+COPY lib /opt/nyerast/lib
+COPY scripts /opt/nyerast/scripts
+COPY locales /opt/nyerast/locales
+COPY presets /opt/nyerast/presets
+COPY templates /opt/nyerast/templates
+COPY docs /opt/nyerast/docs
+RUN chmod +x /opt/nyerast/bin/nyerast.js /opt/nyerast/bin/mcp-server.js && \
+    ln -sf /opt/nyerast/bin/nyerast.js /usr/local/bin/nyerast && \
+    ln -sf /opt/nyerast/bin/mcp-server.js /usr/local/bin/nyerast-mcp
+
 WORKDIR /workspace
 
-CMD ["./build.sh"]
+CMD ["nyerast", "build"]

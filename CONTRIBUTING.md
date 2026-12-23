@@ -8,8 +8,8 @@ Thank you for contributing to **Nyerast**. We welcome bug fixes, global or insti
 
 1. **Fork** the repository on GitHub and clone your fork locally:
    ```sh
-   git clone https://github.com/<your-username>/laporan-generator.git
-   cd laporan-generator
+   git clone https://github.com/<your-username>/nyerast.git
+   cd nyerast
    ```
 2. **Create a feature branch**:
    ```sh

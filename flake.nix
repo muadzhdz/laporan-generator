@@ -1,5 +1,5 @@
 {
-  description = "Laporan Generator - development environment";
+  description = "Nyerast - academic document compiler development environment";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -12,7 +12,7 @@
         pkgs = import nixpkgs { inherit system; };
       in {
         devShells.default = pkgs.mkShell {
-          name = "laporan-generator";
+          name = "nyerast";
           packages = [
             pkgs.pandoc
             pkgs.typst
@@ -21,7 +21,6 @@
             pkgs.imagemagick_light
             pkgs.poppler-utils
             pkgs.unzip
-            pkgs.gnumake
             pkgs.inotify-tools
           ];
         };

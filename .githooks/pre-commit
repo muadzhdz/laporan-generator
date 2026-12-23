@@ -1,27 +1,24 @@
 #!/usr/bin/env bash
 set -e
 
-echo "=== Pre-commit: Validasi Laporan Generator ==="
+echo "=== Pre-commit: Nyerast Validation ==="
 
-# Cek dependensi
-command -v pandoc >/dev/null 2>&1 || { echo "FAIL: pandoc tidak ditemukan"; exit 1; }
-command -v typst >/dev/null 2>&1 || { echo "FAIL: typst tidak ditemukan"; exit 1; }
+command -v node >/dev/null 2>&1 || { echo "FAIL: node not found"; exit 1; }
+command -v pandoc >/dev/null 2>&1 || { echo "FAIL: pandoc not found"; exit 1; }
+command -v typst >/dev/null 2>&1 || { echo "FAIL: typst not found"; exit 1; }
 
-# Cek file wajib ada
 TPL_DIR="templates/default"
 for f in cover.md template.typ metadata.yml references.bib reference.docx docx.lua; do
-  [ -f "$TPL_DIR/$f" ] || [ -f "$f" ] || { echo "FAIL: $f tidak ditemukan"; exit 1; }
+  [ -f "$TPL_DIR/$f" ] || [ -f "$f" ] || { echo "FAIL: $f not found"; exit 1; }
 done
 
-# Coba build
-echo "Build PDF..."
-./build.sh templates/default
+echo "Building default PDF..."
+node bin/nyerast.js pdf "$TPL_DIR"
 
-# Validasi output
-PDF_OUT="templates/default/Laporan.pdf"
-[ -f "$PDF_OUT" ] || [ -f "Laporan.pdf" ] || { echo "FAIL: Laporan.pdf tidak dihasilkan"; exit 1; }
-SIZE=$(stat -c%s "$PDF_OUT" 2>/dev/null || stat -c%s Laporan.pdf 2>/dev/null || stat -f%z "$PDF_OUT" 2>/dev/null)
-[ "$SIZE" -gt 50000 ] || { echo "FAIL: Laporan.pdf terlalu kecil ($SIZE bytes)"; exit 1; }
-rm -f "$PDF_OUT" Laporan.pdf
+PDF_OUT="$TPL_DIR/Document.pdf"
+[ -f "$PDF_OUT" ] || { echo "FAIL: $PDF_OUT was not generated"; exit 1; }
+SIZE=$(stat -c%s "$PDF_OUT" 2>/dev/null || stat -f%z "$PDF_OUT" 2>/dev/null)
+[ "$SIZE" -gt 50000 ] || { echo "FAIL: $PDF_OUT is too small ($SIZE bytes)"; exit 1; }
+rm -f "$PDF_OUT"
 
 echo "=== Pre-commit: OK ==="

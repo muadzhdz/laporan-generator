@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://raw.githubusercontent.com/muadzhdz/laporan-generator/main/docs/metadata.schema.json",
+  "$id": "https://raw.githubusercontent.com/muadzhdz/nyerast/main/docs/metadata.schema.json",
   "title": "Nyerast Metadata Schema",
   "description": "JSON Schema for validating and autocompleting metadata.yml in Nyerast (v0.1.0)",
   "type": "object",

@@ -3,7 +3,7 @@ _nyerast_completions() {
     _init_completion || return
 
     local commands="mcp build pdf docx init import preset stats audit citations doctor bundle setup sync-hosts uninstall check test view watch clean version help"
-    local presets="standard skripsi-4433 ui-skripsi itb-ta ugm-skripsi its-skripsi unpad-skripsi ub-skripsi undip-skripsi unair-skripsi ipb-ppki telkom-ta jurnal-uajy jurnal-standar"
+    local presets="standard academic-standard thesis ieee-paper apa7-paper skripsi-4433 ui-skripsi itb-ta ugm-skripsi its-skripsi unpad-skripsi ub-skripsi undip-skripsi unair-skripsi ipb-ppki telkom-ta jurnal-uajy jurnal-standar"
     local preset_subcmds="list scan show diff validate apply"
 
     if [[ $cword -eq 1 ]]; then

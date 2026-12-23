@@ -253,6 +253,61 @@ def _add_pgnum_node(sect, fmt, start):
     sect.append(pgnum)
 
 
+BACK_MATTER_HEADINGS = (
+    "DAFTAR PUSTAKA",
+    "REFERENCES",
+    "BIBLIOGRAPHY",
+    "LAMPIRAN",
+    "APPENDIX",
+    "APPENDICES",
+)
+
+
+def is_back_matter_heading(t):
+    norm = t.strip().upper()
+    return any(norm == b or norm.startswith(b + " ") for b in BACK_MATTER_HEADINGS)
+
+
+def classify_headings_sequence(headings):
+    kinds = [classify(h) for h in headings]
+
+    if "roman" not in kinds and "cover" in kinds:
+        last_cover_idx = max(i for i, k in enumerate(kinds) if k == "cover")
+        body_indices = [
+            i
+            for i in range(last_cover_idx + 1, len(kinds))
+            if kinds[i] == "body" and not is_back_matter_heading(headings[i])
+        ]
+        if body_indices:
+            kinds[body_indices[0]] = "roman"
+            if len(body_indices) >= 2 and "decimal-start" not in kinds:
+                kinds[body_indices[1]] = "decimal-start"
+
+    if "roman" in kinds and "decimal-start" not in kinds:
+        roman_idx = kinds.index("roman")
+        next_body = [
+            i
+            for i in range(roman_idx + 1, len(kinds))
+            if kinds[i] == "body" and not is_back_matter_heading(headings[i])
+        ]
+        if next_body:
+            kinds[next_body[0]] = "decimal-start"
+
+    return kinds
+
+
+def classify_document_headings(doc):
+    root, _, _, _ = _parse_xml_or_fragment(doc)
+    headings = []
+    for para in root.iter(w("p")):
+        if _paragraph_style(para) == "Heading1":
+            text = _paragraph_text(para).strip()
+            if text:
+                headings.append(text)
+    kinds = classify_headings_sequence(headings)
+    return dict(zip(headings, kinds))
+
+
 def process_tree(root):
     sync_section_margins_tree(root)
     paragraphs = list(root.iter(w("p")))
@@ -277,33 +332,7 @@ def process_tree(root):
                 break
         headings.append(found)
 
-    kinds = [classify(h) for h in headings]
-
-    if "roman" not in kinds and "cover" in kinds:
-        last_cover_idx = max(i for i, k in enumerate(kinds) if k == "cover")
-        body_indices = [
-            i
-            for i in range(last_cover_idx + 1, len(kinds))
-            if kinds[i] == "body"
-            and headings[i].strip().upper()
-            not in ("DAFTAR PUSTAKA", "REFERENCES", "BIBLIOGRAPHY")
-        ]
-        if body_indices:
-            kinds[body_indices[0]] = "roman"
-            if len(body_indices) >= 2 and "decimal-start" not in kinds:
-                kinds[body_indices[1]] = "decimal-start"
-
-    if "roman" in kinds and "decimal-start" not in kinds:
-        roman_idx = kinds.index("roman")
-        next_body = [
-            i
-            for i in range(roman_idx + 1, len(kinds))
-            if kinds[i] == "body"
-            and headings[i].strip().upper()
-            not in ("DAFTAR PUSTAKA", "REFERENCES", "BIBLIOGRAPHY")
-        ]
-        if next_body:
-            kinds[next_body[0]] = "decimal-start"
+    kinds = classify_headings_sequence(headings)
 
     changed = 0
     for (_, sect), kind in zip(sect_entries, kinds):

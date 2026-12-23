@@ -577,6 +577,119 @@ async function runTests() {
     assert.ok(buildExamples.includes("bin/nyerast.js"));
     console.log("  ✔ [AC-6] AGENTS.md, PR template, CI workflow, and examples runner checks passed");
 
+    // Milestone 5: Hardening checks (init safety/exit/presets/escaping/i18n, sync-hosts read-only/JSONC, build timeout)
+    assert.strictEqual(helpRes.stdout.includes("--overwrite-author-files"), true, "nyerast help must list --overwrite-author-files");
+
+    const badPresetDir = path.join(tmpRoot, "bad-preset-proj");
+    const badPresetRes = runCli(["init", badPresetDir, "--preset", "does-not-exist-xyz"]);
+    assert.strictEqual(badPresetRes.status, 1, "Unknown preset must exit 1");
+    assert.match(badPresetRes.stdout + badPresetRes.stderr, /Unknown preset/i);
+
+    const safeInitDir = path.join(tmpRoot, "safe-init-proj");
+    const safeInitFirst = runCli(["init", safeInitDir, "--preset", "standard"]);
+    assert.strictEqual(safeInitFirst.status, 0, safeInitFirst.stderr);
+    const customChapterPath = path.join(safeInitDir, "chapters/chapter1-introduction.md");
+    fs.writeFileSync(customChapterPath, "# INTRODUCTION\n\nMY PRECIOUS THESIS PROSE\n", "utf8");
+
+    const reinitNoFlag = runCli(["init", safeInitDir, "--preset", "standard"]);
+    assert.strictEqual(reinitNoFlag.status, 1, "Re-init on existing workspace must exit 1");
+
+    const forceOnlyRes = runCli(["init", safeInitDir, "--force"]);
+    assert.strictEqual(forceOnlyRes.status, 1, "--force alone without --overwrite-author-files must exit 1");
+    assert.ok(
+      fs.readFileSync(customChapterPath, "utf8").includes("MY PRECIOUS THESIS PROSE"),
+      "--force alone must not overwrite author prose"
+    );
+
+    const ejectForceRes = runCli(["init", safeInitDir, "--eject-template", "--force"]);
+    assert.strictEqual(ejectForceRes.status, 0, ejectForceRes.stderr);
+    assert.ok(fs.existsSync(path.join(safeInitDir, "template.typ")));
+    assert.ok(
+      fs.readFileSync(customChapterPath, "utf8").includes("MY PRECIOUS THESIS PROSE"),
+      "--eject-template --force must preserve author prose"
+    );
+
+    const overwriteAuthorRes = runCli(["init", safeInitDir, "--overwrite-author-files"]);
+    assert.strictEqual(overwriteAuthorRes.status, 0, overwriteAuthorRes.stderr);
+    assert.strictEqual(
+      fs.readFileSync(customChapterPath, "utf8").includes("MY PRECIOUS THESIS PROSE"),
+      false,
+      "--overwrite-author-files must explicitly overwrite author files"
+    );
+
+    const fallbackEscDir = path.join(tmpRoot, "fallback-yaml-esc");
+    const fallbackEscRes = initMod.initProject({
+      targetDir: fallbackEscDir,
+      templateDir: null,
+      title: 'Quoted "Title"\nSecond Line',
+      authorName: 'Jane "J" Doe',
+      institution: 'Inst\\Name',
+      silent: true
+    });
+    assert.strictEqual(fallbackEscRes.success, true);
+    const fallbackMeta = fs.readFileSync(path.join(fallbackEscDir, "metadata.yml"), "utf8");
+    assert.strictEqual(fallbackMeta.includes('title: "Quoted \\"Title\\" Second Line"'), true, "Fallback YAML must escape quotes and newlines");
+    assert.strictEqual(fallbackMeta.includes('name: "Jane \\"J\\" Doe"'), true, "Fallback YAML must escape author quotes");
+
+    const idScaffoldDir = path.join(tmpRoot, "id-scaffold-proj");
+    const idScaffoldRes = runCli(["init", idScaffoldDir, "--preset", "ui-skripsi", "--title", "Sistem Deteksi Anomali"]);
+    assert.strictEqual(idScaffoldRes.status, 0, idScaffoldRes.stderr);
+    const idCover = fs.readFileSync(path.join(idScaffoldDir, "cover.md"), "utf8");
+    assert.ok(idCover.includes("# KATA PENGANTAR {-}"), "Indonesian preset init must scaffold Indonesian cover.md");
+    assert.ok(idCover.includes("Sistem Deteksi Anomali"), "Indonesian cover.md must interpolate --title");
+    assert.strictEqual(idCover.includes("# PREFACE {-}"), false);
+    assert.ok(fs.existsSync(path.join(idScaffoldDir, "chapters/bab1-pendahuluan.md")), "Indonesian preset init must scaffold Indonesian starter chapter");
+
+    const partialNoMetaDir = path.join(tmpRoot, "partial-no-meta");
+    fs.mkdirSync(path.join(partialNoMetaDir, "chapters"), { recursive: true });
+    fs.writeFileSync(path.join(partialNoMetaDir, "cover.md"), "KEEP_EXISTING_COVER", "utf8");
+    fs.writeFileSync(path.join(partialNoMetaDir, "chapters/bab1-pendahuluan.md"), "KEEP_EXISTING_BAB1", "utf8");
+    fs.writeFileSync(path.join(partialNoMetaDir, "chapters/chapter1.md"), "KEEP_EXISTING_CH1", "utf8");
+    initMod.initProject({ targetDir: partialNoMetaDir, preset: "ui-skripsi", title: "Custom", force: true, silent: true });
+    assert.strictEqual(fs.readFileSync(path.join(partialNoMetaDir, "cover.md"), "utf8"), "KEEP_EXISTING_COVER");
+    assert.strictEqual(fs.readFileSync(path.join(partialNoMetaDir, "chapters/bab1-pendahuluan.md"), "utf8"), "KEEP_EXISTING_BAB1");
+    assert.strictEqual(fs.readFileSync(path.join(partialNoMetaDir, "chapters/chapter1.md"), "utf8"), "KEEP_EXISTING_CH1");
+
+    const roPkg = path.join(tmpRoot, "ro-pkg");
+    fs.mkdirSync(path.join(roPkg, ".agents/skills/nyerast"), { recursive: true });
+    fs.writeFileSync(path.join(roPkg, ".agents/skills/nyerast/SKILL.md"), "# Skill\n", "utf8");
+    const jsoncHome = path.join(tmpRoot, "jsonc-home");
+    fs.mkdirSync(path.join(jsoncHome, ".config/opencode"), { recursive: true });
+    const jsoncFile = path.join(jsoncHome, ".config/opencode/opencode.jsonc");
+    const origJsonc = '// Leading comment { brace }\n{\n  // keep my comment\n  "homepage": "https://example.com/a//b",\n  "mcpServers": {\n    "other": { "command": "other-mcp" }\n  }\n}\n';
+    fs.writeFileSync(jsoncFile, origJsonc, "utf8");
+    fs.chmodSync(path.join(roPkg, ".agents/skills/nyerast"), 0o555);
+    fs.chmodSync(path.join(roPkg, ".agents/skills"), 0o555);
+    fs.chmodSync(path.join(roPkg, ".agents"), 0o555);
+    fs.chmodSync(roPkg, 0o555);
+    try {
+      syncHosts.run(["--hosts", "opencode"], { homeDir: jsoncHome, cwd: tmpRoot, packageRoot: roPkg });
+    } finally {
+      fs.chmodSync(roPkg, 0o755);
+      fs.chmodSync(path.join(roPkg, ".agents"), 0o755);
+      fs.chmodSync(path.join(roPkg, ".agents/skills"), 0o755);
+      fs.chmodSync(path.join(roPkg, ".agents/skills/nyerast"), 0o755);
+    }
+    const updatedJsonc = fs.readFileSync(jsoncFile, "utf8");
+    assert.ok(updatedJsonc.includes("// keep my comment"), "sync-hosts must preserve comments in opencode.jsonc");
+    assert.ok(updatedJsonc.includes("https://example.com/a//b"), "sync-hosts must preserve // inside string literals");
+    const parsedUpdatedJsonc = uninstallMod.parseJsonc(updatedJsonc);
+    assert.ok(parsedUpdatedJsonc.mcpServers.nyerast, "sync-hosts must register nyerast in opencode.jsonc");
+    assert.deepStrictEqual(parsedUpdatedJsonc.mcpServers.other, { command: "other-mcp" });
+
+    const badJsoncHome = path.join(tmpRoot, "bad-jsonc-home");
+    fs.mkdirSync(path.join(badJsoncHome, ".config/opencode"), { recursive: true });
+    const badJsoncFile = path.join(badJsoncHome, ".config/opencode/opencode.jsonc");
+    fs.writeFileSync(badJsoncFile, "{ malformed jsonc // keep", "utf8");
+    syncHosts.run(["--hosts", "opencode"], { homeDir: badJsoncHome, cwd: tmpRoot, packageRoot: ROOT, skipInternalSync: true });
+    assert.strictEqual(fs.readFileSync(badJsoncFile, "utf8"), "{ malformed jsonc // keep", "Malformed opencode.jsonc must not be clobbered");
+
+    assert.throws(
+      () => buildMod.runCommandSync(process.execPath, ["-e", "setTimeout(() => {}, 5000)"], { timeoutMs: 80 }),
+      /timed out/i
+    );
+    console.log("  ✔ [M5] Hardening checks passed (init safety/i18n/escaping, sync-hosts read-only/JSONC, build timeout)");
+
     console.log("\nAll Nyerast engine and CLI tests passed!");
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });

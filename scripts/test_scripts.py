@@ -984,6 +984,176 @@ class TestReleaseAndManifestAlignment(unittest.TestCase):
             os.path.isfile(os.path.join(ROOT_DIR, ".agents", "skills", "nyerast", "references", "preset-guide.md"))
         )
 
+    def test_repo_wide_rebrand_tooling_and_urls_clean(self):
+        tooling_files = [
+            "Dockerfile",
+            "docker-compose.yml",
+            ".githooks/pre-commit",
+            "flake.nix",
+            ".devcontainer/devcontainer.json",
+            "examples/01-Skripsi-Nasional/chapters/bab4-hasil-dan-pembahasan.md",
+        ]
+        for rel in tooling_files:
+            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                content = f.read()
+            for forbidden in ["./build.sh", "make watch", "Laporan.pdf", "Laporan.docx", "laporan-generator"]:
+                self.assertNotIn(forbidden, content, f"Forbidden '{forbidden}' found in {rel}")
+
+        with open(os.path.join(ROOT_DIR, "docker-compose.yml"), "r", encoding="utf-8") as f:
+            compose = f.read()
+        self.assertRegex(compose, r"(?m)^\s+nyerast:")
+
+        all_18 = [
+            "standard", "academic-standard", "thesis", "ieee-paper", "apa7-paper",
+            "skripsi-4433", "ui-skripsi", "itb-ta", "ugm-skripsi", "its-skripsi",
+            "unpad-skripsi", "ub-skripsi", "undip-skripsi", "unair-skripsi",
+            "ipb-ppki", "telkom-ta", "jurnal-uajy", "jurnal-standar",
+        ]
+        for ext in ("bash", "zsh", "fish"):
+            cpath = os.path.join(ROOT_DIR, "completions", f"nyerast.{ext}")
+            with open(cpath, "r", encoding="utf-8") as f:
+                ctext = f.read()
+            self.assertNotIn("Laporan.pdf", ctext, f"completions/nyerast.{ext} mentions Laporan.pdf")
+            for pid in all_18:
+                self.assertIn(pid, ctext, f"completions/nyerast.{ext} missing preset {pid}")
+
+        for rel in ("README.md", "CONTRIBUTING.md", "docs/metadata.schema.json", "docs/npm-publishing.md"):
+            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                text = f.read()
+            self.assertNotIn("muadzhdz/laporan-generator", text, f"{rel} still points to muadzhdz/laporan-generator")
+            self.assertNotIn("/laporan-generator.git", text, f"{rel} still uses laporan-generator.git")
+        with open(os.path.join(ROOT_DIR, "docs", "npm-publishing.md"), "r", encoding="utf-8") as f:
+            pub_md = f.read()
+        self.assertIn("**Repository**: `nyerast`", pub_md)
+
+        self.assertFalse(os.path.exists(os.path.join(ROOT_DIR, "examples", "Laporan-Akademik-Example.pdf")))
+        self.assertFalse(os.path.exists(os.path.join(ROOT_DIR, "examples", "generate_examples.sh")))
+
+        for rel in ("README.md", "GETTING-STARTED.md"):
+            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                self.assertIn("pip install markitdown", f.read(), f"{rel} must document pip install markitdown")
+
+    def test_finalize_docx_ordinal_chapter2_fallback_and_boundaries(self):
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            '<w:body>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>KATA PENGANTAR</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>ABSTRAK</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>PENDAHULUAN</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>DASAR TEORI</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>PROFIL INSTANSI</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>DAFTAR PUSTAKA</w:t></w:r></w:p>'
+            '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>'
+            '</w:body></w:document>'
+        )
+        roles = finalize_docx.classify_document_headings(xml)
+        self.assertEqual(roles["KATA PENGANTAR"], "cover")
+        self.assertEqual(roles["ABSTRAK"], "cover")
+        self.assertEqual(roles["PENDAHULUAN"], "roman")
+        self.assertEqual(roles["DASAR TEORI"], "decimal-start")
+        self.assertEqual(roles["PROFIL INSTANSI"], "body")
+        self.assertEqual(roles["DAFTAR PUSTAKA"], "body")
+
+        xml_en = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            '<w:body>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>PREFACE</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>ABSTRACT</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>OVERVIEW</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>ORGANIZATION PROFILE</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>REFERENCES</w:t></w:r></w:p>'
+            '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>'
+            '</w:body></w:document>'
+        )
+        roles_en = finalize_docx.classify_document_headings(xml_en)
+        self.assertEqual(roles_en["ABSTRACT"], "cover")
+        self.assertEqual(roles_en["OVERVIEW"], "roman")
+        self.assertEqual(roles_en["ORGANIZATION PROFILE"], "decimal-start")
+        self.assertEqual(roles_en["REFERENCES"], "body")
+
+    def test_docx_pagenum_single_pass_pdftotext(self):
+        fake_out = "Cover\n\x0cTABLE OF CONTENTS\ni\n\x0cCHAPTER I\n1\n\x0c"
+        with mock.patch.object(docx_pagenum.subprocess, "check_output", return_value=fake_out) as m_co:
+            pages = docx_pagenum.page_texts("dummy.pdf")
+        self.assertEqual(m_co.call_count, 1)
+        self.assertEqual(pages[1], ["Cover"])
+        self.assertEqual(pages[2], ["TABLE OF CONTENTS", "i"])
+        self.assertEqual(pages[3], ["CHAPTER I", "1"])
+
+    def test_report_doctor_no_chdir_and_metadata_schema_warnings(self):
+        with open(os.path.join(ROOT_DIR, "scripts", "report-doctor.py"), "r", encoding="utf-8") as f:
+            src = f.read()
+        self.assertNotIn("os.chdir(", src)
+
+        orig_cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            os.makedirs(os.path.join(tmpdir, "chapters"), exist_ok=True)
+            with open(os.path.join(tmpdir, "metadata.yml"), "w", encoding="utf-8") as f:
+                f.write(
+                    '---\n'
+                    'title: "Test"\n'
+                    'author:\n  - name: "Alice"\n'
+                    'institution: "Uni"\n'
+                    'year: "2026"\n'
+                    'daftar_gambar: false\n'
+                    'daftar_tabel: false\n'
+                    'doc_type: "thesis"\n'
+                    'output_name: "Document"\n'
+                    'margin_preset: "standard"\n'
+                    'listoffigures: true\n'
+                    '...\n'
+                )
+            with open(os.path.join(tmpdir, "cover.md"), "w", encoding="utf-8") as f:
+                f.write("# PREFACE {-}\n")
+            with open(os.path.join(tmpdir, "references.bib"), "w", encoding="utf-8") as f:
+                f.write("@book{k1,title={T},year={2026}}\n")
+            with open(os.path.join(tmpdir, "chapters", "chapter1.md"), "w", encoding="utf-8") as f:
+                f.write("# INTRODUCTION\n\nSee [@k1].\n")
+
+            unknown = report_doctor.check_metadata_keys(os.path.join(tmpdir, "metadata.yml"))
+            self.assertIn("listoffigures", unknown)
+            for valid_key in ("daftar_gambar", "daftar_tabel", "doc_type", "output_name", "margin_preset"):
+                self.assertNotIn(valid_key, unknown)
+
+            proc = subprocess.run(
+                [sys.executable, os.path.join(ROOT_DIR, "scripts", "report-doctor.py"), tmpdir, "--json"],
+                capture_output=True,
+                text=True,
+                cwd=ROOT_DIR,
+            )
+            payload = json.loads(proc.stdout)
+            self.assertEqual(os.path.realpath(payload["target_dir"]), os.path.realpath(tmpdir))
+            self.assertIn("listoffigures", payload.get("unknown_metadata_keys", []))
+            self.assertEqual(os.getcwd(), orig_cwd)
+
+    def test_verify_citations_default_cache_outside_cwd_and_pacing(self):
+        default_cache = verify_citations.default_cache_path()
+        self.assertNotEqual(default_cache, ".cache/doi_cache.json")
+        self.assertTrue(os.path.isabs(default_cache))
+        with open(os.path.join(ROOT_DIR, "scripts", "verify-citations.py"), "r", encoding="utf-8") as f:
+            vsrc = f.read()
+        self.assertIn("time.sleep", vsrc)
+
+    def test_ael_living_context_and_skill_sync_parity(self):
+        with open(os.path.join(ROOT_DIR, ".ai-engineering-loop", "architecture.md"), "r", encoding="utf-8") as f:
+            arch = f.read()
+        self.assertNotIn("Confidence: LOW", arch)
+        self.assertNotIn("Discovered architecture for laporan-generator", arch)
+        self.assertIn("Nyerast", arch)
+
+        docs_dir = os.path.join(ROOT_DIR, "docs")
+        refs_dir = os.path.join(ROOT_DIR, ".agents", "skills", "nyerast", "references")
+        for root, _, files in os.walk(docs_dir):
+            for fname in files:
+                src = os.path.join(root, fname)
+                rel = os.path.relpath(src, docs_dir)
+                dst = os.path.join(refs_dir, rel)
+                self.assertTrue(os.path.isfile(dst), f"Missing synced reference: {rel}")
+                with open(src, "rb") as fs, open(dst, "rb") as fd:
+                    self.assertEqual(fs.read(), fd.read(), f"Drift in synced reference: {rel}")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

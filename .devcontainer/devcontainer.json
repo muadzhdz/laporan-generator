@@ -1,5 +1,5 @@
 {
-  "name": "laporan-generator",
+  "name": "nyerast",
   "build": {
     "dockerfile": "../Dockerfile"
   },

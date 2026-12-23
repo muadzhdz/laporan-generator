@@ -5,9 +5,23 @@ import json
 import os
 import re
 import sys
+import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+CROSSREF_DELAY_SECONDS = 0.15
+
+
+def default_cache_path():
+    xdg = os.environ.get("XDG_CACHE_HOME")
+    if xdg:
+        return os.path.abspath(os.path.join(xdg, "nyerast", "doi_cache.json"))
+    home = os.path.expanduser("~")
+    if home and os.path.isdir(home):
+        return os.path.abspath(os.path.join(home, ".cache", "nyerast", "doi_cache.json"))
+    return os.path.abspath(os.path.join(tempfile.gettempdir(), "nyerast", "doi_cache.json"))
 
 def resolve_version():
     current = os.path.dirname(os.path.abspath(__file__))
@@ -163,7 +177,7 @@ def main():
     parser = argparse.ArgumentParser(description="Nyerast Crossref DOI Citation Verifier")
     parser.add_argument("--bib", default=None, help="Path to references.bib file")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON output")
-    parser.add_argument("--cache", default=".cache/doi_cache.json", help="Path to DOI cache file")
+    parser.add_argument("--cache", default=None, help="Path to DOI cache file")
     parser.add_argument("--offline", action="store_true", help="Use local cache only without outbound network requests")
     args = parser.parse_args()
 
@@ -175,7 +189,13 @@ def main():
             print("references.bib file not found.")
         sys.exit(1)
 
-    cache = load_cache(args.cache)
+    cache_path = args.cache if args.cache else default_cache_path()
+    cache = load_cache(cache_path)
+    if not args.cache and os.path.isfile(".cache/doi_cache.json"):
+        legacy_cache = load_cache(".cache/doi_cache.json")
+        for k, v in legacy_cache.items():
+            if k not in cache:
+                cache[k] = v
     entries = parse_bib_file(bib_path)
 
     verified_count = 0
@@ -184,6 +204,7 @@ def main():
     non_doi_count = 0
     results = []
 
+    network_calls = 0
     for entry in entries:
         doi = entry.get("doi")
         if not doi:
@@ -218,7 +239,13 @@ def main():
                 unverified_count += 1
                 results.append({"key": entry["key"], "doi": doi, "has_doi": True, "valid": None, "note": "Offline unverified"})
             continue
+        cleaned = clean_doi(doi)
+        was_cached = cleaned in cache
+        if not was_cached and network_calls > 0:
+            time.sleep(CROSSREF_DELAY_SECONDS)
         check = check_doi_crossref(doi, cache)
+        if not was_cached:
+            network_calls += 1
         if check.get("valid"):
             verified_count += 1
             results.append({
@@ -240,7 +267,7 @@ def main():
                 "error": check.get("error", "Unknown error"),
             })
 
-    save_cache(args.cache, cache)
+    save_cache(cache_path, cache)
 
     overall_status = "DEGRADED" if failed_count > 0 else ("INCOMPLETE" if unverified_count > 0 else "HEALTHY")
 

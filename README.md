@@ -6,12 +6,12 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/nyerast"><img src="https://img.shields.io/npm/v/nyerast?style=flat-square&color=cb3837&logo=npm" alt="npm version" /></a>
-  <a href="https://github.com/muadzhdz/laporan-generator/actions/workflows/build.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/muadzhdz/laporan-generator/build.yml?branch=main&style=flat-square&logo=github&label=CI%20(main)" alt="CI status" /></a>
+  <a href="https://github.com/muadzhdz/nyerast/actions/workflows/build.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/muadzhdz/nyerast/build.yml?branch=main&style=flat-square&logo=github&label=CI%20(main)" alt="CI status" /></a>
   <a href="https://www.npmjs.com/package/nyerast"><img src="https://img.shields.io/npm/dw/nyerast?style=flat-square&label=downloads%2Fweek" alt="npm weekly downloads" /></a>
-  <a href="https://github.com/muadzhdz/laporan-generator/releases"><img src="https://img.shields.io/github/v/release/muadzhdz/laporan-generator?style=flat-square&label=release" alt="Latest GitHub release" /></a>
+  <a href="https://github.com/muadzhdz/nyerast/releases"><img src="https://img.shields.io/github/v/release/muadzhdz/nyerast?style=flat-square&label=release" alt="Latest GitHub release" /></a>
   <a href="#mcp-integration"><img src="https://img.shields.io/badge/MCP-Native%202.0-8A2BE2?style=flat-square&logo=anthropic" alt="MCP server" /></a>
   <a href="https://typst.app/"><img src="https://img.shields.io/badge/Typst-0.15%2B-239DAD?style=flat-square&logo=typst&logoColor=white" alt="Typst 0.15+" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/muadzhdz/laporan-generator?style=flat-square" alt="MIT License" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/muadzhdz/nyerast?style=flat-square" alt="MIT License" /></a>
 </p>
 
 **Nyerast** is a zero-dependency Node.js CLI and native **Model Context Protocol (MCP)** server for compiling modular Markdown manuscripts into publication-ready **PDF (Typst)** and **Microsoft Word (Pandoc + OpenXML DOCX)** from a single source of truth.
@@ -51,7 +51,7 @@ nyerast build
 | `nyerast doctor [dir]` | Check dependencies, Markdown syntax, local images, and citation keys |
 | `nyerast citations verify` | Verify DOI reachability and metadata against Crossref (`--offline` for air-gapped checks) |
 | `nyerast audit [dir] [--strict]` | Analyze writing-pattern heuristics (sentence variance & clichés; not an AI detector) |
-| `nyerast import <file>` | Convert DOCX, PDF, PPTX, or XLSX sources into Markdown chapters |
+| `nyerast import <file>` | Convert DOCX/TXT/MD natively, or PDF/PPTX/XLSX with `pip install markitdown` |
 | `nyerast stats [dir]` | Compute word count, chapters, tables, equations, citations, and estimated pages |
 | `nyerast sync-hosts` | Register Nyerast MCP server & agent skills in Antigravity, Claude Code, OpenCode, Cursor |
 | `nyerast help` | Show all CLI commands and options |
