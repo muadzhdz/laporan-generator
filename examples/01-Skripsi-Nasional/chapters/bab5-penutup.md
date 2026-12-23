@@ -2,7 +2,7 @@
 
 ## Kesimpulan
 
-Berdasarkan perancangan, implementasi, dan serangkaian pengujian yang telah dilakukan pada proyek **Laporan Generator**, dapat ditarik beberapa simpulan utama:
+Berdasarkan perancangan, implementasi, dan serangkaian pengujian yang telah dilakukan pada proyek **Nyerast**, dapat ditarik beberapa simpulan utama:
 
 1. **Efektivitas Paradigma Pemisahan Konten dan Penyajian** --- Penerapan format teks Markdown memisahkan isi naskah dari kerumitan tata letak visual. Pendekatan ini terbukti meningkatkan konsentrasi penulis secara terukur. Masalah pergeseran tata letak berhasil dieliminasi. Kolaborasi tim melalui Git menjadi jauh lebih praktis.
 

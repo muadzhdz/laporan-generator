@@ -38,10 +38,12 @@ $else$
 }
 $endif$
 
+#let is-journal = ("$doc_type$" == "journal" or "$is_journal$" == "true" or "$cover_show$" == "false")
+
 #set page(
   paper: "a4",
   margin: doc-margin,
-  numbering: none,
+  numbering: if is-journal { "1" } else { "i" },
 )
 
 $if(font_family)$
@@ -57,7 +59,6 @@ $else$
 $endif$
 #show bibliography: set par(hanging-indent: $if(first_line_indent)$$first_line_indent$$else$1.25cm$endif$, first-line-indent: 0cm)
 
-#let is-journal = ("$doc_type$" == "journal" or "$is_journal$" == "true" or "$cover_show$" == "false")
 #let raw-prefix = if is-journal { "" } else { "$if(heading_chapter_prefix)$$heading_chapter_prefix$$else$$if(default_chapter_prefix)$$default_chapter_prefix$$else$CHAPTER $endif$$endif$" }
 #let chapter-prefix = if raw-prefix == "" {
   ""
@@ -125,6 +126,9 @@ $endif$
     #block(inset: (bottom: 0.3em))[
       #set text(size: 11pt, weight: "bold")
       #set par(first-line-indent: 0cm)
+      #if it.numbering != none [
+        #(counter(heading).display(it.numbering) + ". ")
+      ]
       #it.body
     ]
   ] else [
@@ -275,12 +279,7 @@ $endif$
 #set figure.caption(position: bottom)
 #show raw.where(block: true): set text(font: "DejaVu Sans Mono", size: 9pt)
 
-#let is-journal = ("$doc_type$" == "journal" or "$is_journal$" == "true" or "$cover_show$" == "false")
-
 #if is-journal [
-  #set page(numbering: "1")
-  #counter(page).update(1)
-
   #v(0.4cm)
   #align(center)[
     #text(size: 14pt, weight: "bold")[#title-lines]
@@ -331,6 +330,7 @@ $endif$
   #v(0.5cm)
   $endif$
 ] else [
+#page(numbering: none)[
 #v(1cm)
 #align(center)[
   #text(size: 14pt, weight: "bold")[#title-lines]
@@ -384,9 +384,7 @@ $endfor$
   #text(size: 14pt, weight: "bold")[#upper(content-to-str([$year$]).replace("\n", " "))]
 ]
 #v(1cm)
-
-#pagebreak()
-#set page(numbering: "i")
+]
 #counter(page).update(1)
 
 $if(approval)$
@@ -416,7 +414,7 @@ $if(approval)$
     #text(size: 10.5pt)[$it.role$] \
     #v(2cm)
     #text(size: 10.5pt, weight: "bold")[$it.name$] \
-    $if(it.nip)$#text(size: 9pt)[$if(id_number_prefix)$$id_number_prefix$$else$ID. $endif$$it.nip$]$endif$
+    $if(it.nip)$#text(size: 9pt)[$if(id_number_prefix)$$id_number_prefix$$else$ID.$endif$ $it.nip$]$endif$
   ],
   $endfor$
 )
@@ -427,7 +425,7 @@ $if(approval.dean)$
   #text(size: 10.5pt)[$approval.dean.role$] \
   #v(2cm)
   #text(size: 10.5pt, weight: "bold")[$approval.dean.name$] \
-  $if(approval.dean.nip)$#text(size: 9pt)[$if(id_number_prefix)$$id_number_prefix$$else$ID. $endif$$approval.dean.nip$]$endif$
+  $if(approval.dean.nip)$#text(size: 9pt)[$if(id_number_prefix)$$id_number_prefix$$else$ID.$endif$ $approval.dean.nip$]$endif$
 ]
 $endif$
 #pagebreak()

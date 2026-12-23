@@ -51,7 +51,11 @@ def check_citations(bib_path, markdown_files):
     bib_keys = set()
     if os.path.isfile(bib_path):
         with open(bib_path, "r", encoding="utf-8", errors="ignore") as f:
-            bib_keys = set(re.findall(r"@\w+\s*\{\s*([a-zA-Z0-9_:-]+)\s*,", f.read()))
+            bib_keys = {
+                key
+                for entry_type, key in re.findall(r"@([a-zA-Z]+)\s*\{\s*([a-zA-Z0-9_:-]+)\s*,", f.read())
+                if entry_type.lower() not in {"comment", "preamble", "string"}
+            }
 
     cited_keys = {}
     citation_re = re.compile(r"(?<![a-zA-Z0-9._%+])(?<!\w-)@([a-zA-Z0-9_:-]+)")
@@ -157,6 +161,33 @@ def check_metadata_keys(meta_path, pkg_root=None):
     return unknown
 
 
+def detect_doc_type(meta_path, pkg_root=None):
+    if not os.path.isfile(meta_path):
+        return "thesis"
+    preset_id = None
+    with open(meta_path, "r", encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            m_dt = re.match(r"^\s*doc_type:\s*[\"']?([a-zA-Z_-]+)[\"']?", line)
+            if m_dt:
+                return m_dt.group(1).strip().lower()
+            m_pr = re.match(r"^\s*preset:\s*[\"']?([a-zA-Z0-9_-]+)[\"']?", line)
+            if m_pr:
+                preset_id = m_pr.group(1).strip()
+    if preset_id and pkg_root:
+        candidates = [
+            os.path.join(pkg_root, "presets", f"{preset_id}.yml"),
+            os.path.join(pkg_root, ".agents", "skills", "nyerast", "resources", "presets", f"{preset_id}.yml"),
+        ]
+        for candidate in candidates:
+            if os.path.isfile(candidate):
+                with open(candidate, "r", encoding="utf-8", errors="ignore") as pf:
+                    for line in pf:
+                        m_dt = re.match(r"^\s*doc_type:\s*[\"']?([a-zA-Z_-]+)[\"']?", line)
+                        if m_dt:
+                            return m_dt.group(1).strip().lower()
+    return "thesis"
+
+
 def check_style_anomalies(markdown_files):
     anomalies = []
     box_draw_regex = re.compile(r"[┌─┐│└┘├┤┬┴┼═║╔╗╚╝╠╣╦╩╬]")
@@ -236,7 +267,8 @@ def main():
 
     if not json_mode:
         print(f"  {BLUE}{BOLD}[2/4] Workspace Structure & Required Files{NC}")
-    author_files = ["metadata.yml", "references.bib", "cover.md"]
+    doc_type = detect_doc_type(os.path.join(target_dir, "metadata.yml"), pkg_root)
+    author_files = ["metadata.yml", "references.bib"] if doc_type == "journal" else ["metadata.yml", "references.bib", "cover.md"]
     engine_files = ["template.typ", "reference.docx", "docx.lua"]
     file_status = []
 

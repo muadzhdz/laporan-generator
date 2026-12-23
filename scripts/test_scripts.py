@@ -19,6 +19,7 @@ docx_pagenum = __import__("docx-pagenum")
 finalize_docx = __import__("finalize-docx")
 report_doctor = __import__("report-doctor")
 verify_citations = __import__("verify-citations")
+audit_forensics = __import__("audit-forensics")
 
 
 class TestScanPreset(unittest.TestCase):
@@ -1262,6 +1263,275 @@ class TestMilestone6Hardening(unittest.TestCase):
             skill_logo = f.read()
         self.assertEqual(tpl_logo, ex4_logo)
         self.assertEqual(tpl_logo, skill_logo)
+
+
+class TestMilestone7Hardening(unittest.TestCase):
+    def test_verify_citations_skips_bibtex_meta_entries(self):
+        bib_content = (
+            '@comment{Exported from Zotero 7, ignore this block}\n'
+            '@PREAMBLE{"\\newcommand{\\noop}[1]{}"}\n'
+            '@string{IEEE = "IEEE Transactions"}\n'
+            '@article{real2025,\n'
+            '  title = {Deterministic Academic Publishing},\n'
+            '  author = {Doe, Jane},\n'
+            '  year = {2025},\n'
+            '  doi = {10.1000/real}\n'
+            '}\n'
+        )
+        with tempfile.NamedTemporaryFile("w", suffix=".bib", delete=False, encoding="utf-8") as f:
+            f.write(bib_content)
+            bib_path = f.name
+        try:
+            entries = verify_citations.parse_bib_file(bib_path)
+            self.assertEqual(len(entries), 1, f"Expected 1 real entry, got: {entries}")
+            self.assertEqual(entries[0]["key"], "real2025")
+            self.assertEqual(entries[0]["type"], "article")
+
+            with tempfile.TemporaryDirectory() as tmpdir:
+                os.makedirs(os.path.join(tmpdir, "chapters"), exist_ok=True)
+                with open(os.path.join(tmpdir, "metadata.yml"), "w", encoding="utf-8") as f:
+                    f.write('---\ntitle: "Bib Meta Test"\n...\n')
+                dst_bib = os.path.join(tmpdir, "references.bib")
+                with open(dst_bib, "w", encoding="utf-8") as f:
+                    f.write(bib_content)
+                md_path = os.path.join(tmpdir, "chapters", "ch1.md")
+                with open(md_path, "w", encoding="utf-8") as f:
+                    f.write("# Intro\n\nSee [@real2025].\n")
+                bib_keys, _, missing, orphan = report_doctor.check_citations(dst_bib, [md_path])
+                self.assertEqual(bib_keys, {"real2025"})
+                self.assertEqual(missing, {})
+                self.assertEqual(orphan, set())
+                proc = subprocess.run(
+                    [sys.executable, os.path.join(ROOT_DIR, "scripts", "report-stats.py"), tmpdir, "--json"],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                stats_json = json.loads(proc.stdout)
+                self.assertEqual(stats_json["citations"]["bib_entries"], 1)
+        finally:
+            if os.path.exists(bib_path):
+                os.remove(bib_path)
+
+    def test_example_brand_logos_and_changelog_hygiene(self):
+        ex1_chapters = os.path.join(ROOT_DIR, "examples", "01-Skripsi-Nasional", "chapters")
+        for fname in sorted(os.listdir(ex1_chapters)):
+            if not fname.endswith(".md"):
+                continue
+            with open(os.path.join(ex1_chapters, fname), "r", encoding="utf-8") as f:
+                txt = f.read()
+            self.assertNotIn("Laporan Generator", txt, f"Example 01 {fname} still references Laporan Generator")
+
+        with open(os.path.join(ROOT_DIR, "templates/default/logo.jpg"), "rb") as f:
+            canonical_logo = f.read()
+        for ex_rel in (
+            "examples/01-Skripsi-Nasional/logo.jpg",
+            "examples/02-Makalah-Kuliah/logo.jpg",
+            "examples/03-Jurnal-UAJY-IEEE/logo.jpg",
+            "examples/04-Global-Thesis-EN/logo.jpg",
+        ):
+            with open(os.path.join(ROOT_DIR, ex_rel), "rb") as f:
+                self.assertEqual(f.read(), canonical_logo, f"{ex_rel} must match templates/default/logo.jpg")
+
+        with open(os.path.join(ROOT_DIR, "CHANGELOG.md"), "r", encoding="utf-8") as f:
+            changelog = f.read()
+        self.assertNotIn("100% English Codebase", changelog)
+        self.assertIn("English-First Codebase", changelog)
+
+    def test_prompt_md_full_humanizer_v2_coverage_and_guardrails(self):
+        with open(os.path.join(ROOT_DIR, "docs/prompt.md"), "r", encoding="utf-8") as f:
+            prompt = f.read()
+        self.assertNotIn("Laporan Generator", prompt)
+        self.assertIn("not an AI detector", prompt)
+        self.assertIn("blader/humanizer", prompt)
+        required_patterns = [
+            "Not X but Y",
+            "One-line closers",
+            "Sayings that sound deep",
+            "Staged run-up",
+            "Arguing with no one",
+            "Forced triads",
+            "Repeated sentence openings",
+            "Dashes",
+            "Stacked qualifiers",
+            "Hyphenated pairs",
+            "Passive voice",
+            "Overused AI words",
+            "Inflated significance",
+            "Vague connection",
+            "Shallow -ing",
+            "Sales language",
+            "Borrowed authority",
+            "Avoiding is, are, and has",
+            "Bold as decoration",
+            "Decorative headings",
+            "Curly quotation marks",
+            "Chatbot residue",
+            "Knowledge-limit disclaimers",
+            "heading repeated in the first sentence",
+            "Writing about the document",
+            "Re-explaining what the reader knows",
+            "False ranges",
+            "Challenges and Future Prospects",
+            "Self-Audit",
+            "Academic Soul",
+        ]
+        prompt_lower = prompt.lower()
+        for pat in required_patterns:
+            self.assertIn(pat.lower(), prompt_lower, f"docs/prompt.md missing Humanizer v2 topic: {pat}")
+
+    def test_audit_forensics_structural_detectors_en_and_id(self):
+        en_slop = (
+            "The system serves as a groundbreaking platform that stands as a breathtaking milestone. "
+            "It is not merely a compiler, but a game-changing paradigm shifting from theory to practice and from syntax to soul. "
+            "Latency dropped by 12%, highlighting the importance of optimization and underscoring its value. "
+            "It is worth noting that the results are strong. In conclusion, it can be stated that it works.\n\n"
+            "- **Speed**: The tool runs quickly.\n"
+            "- **Reliability**: The tool avoids crashes.\n"
+            "- **Clarity**: The tool formats text.\n"
+        )
+        res_en = audit_forensics.analyze_text(en_slop)
+        self.assertEqual(res_en["status"], "AUDITED")
+        self.assertGreater(res_en["pattern_score"], 15, f"EN slop must fail strict threshold: {res_en}")
+        tells_en = res_en.get("structural_tells", {})
+        for key in (
+            "copula_avoidance",
+            "negative_parallelism",
+            "shallow_participial",
+            "false_ranges",
+            "promotional_buzzwords",
+            "bold_bullet_spam",
+            "over_signposting",
+        ):
+            self.assertGreater(tells_en.get(key, 0), 0, f"EN structural tell '{key}' not detected: {tells_en}")
+
+        id_slop = (
+            "Sistem ini berfungsi sebagai terobosan luar biasa yang berperan sebagai pilar revolusioner. "
+            "Pendekatan ini bukan sekadar alat bantu, melainkan paradigma tiada tanding mulai dari konsep hingga implementasi serta dari teori hingga masa depan. "
+            "Latensi menurun 15%, menyoroti pentingnya efisiensi dan menggarisbawahi perlunya skala besar. "
+            "Perlu dicatat bahwa hasil ini konsisten. Sebagai penutup, dapat disimpulkan bahwa model berjalan baik.\n\n"
+            "- **Kecepatan**: Proses berjalan cepat.\n"
+            "- **Keamanan**: Data terlindungi.\n"
+            "- **Skalabilitas**: Beban tinggi tertangani.\n"
+        )
+        res_id = audit_forensics.analyze_text(id_slop)
+        self.assertEqual(res_id["status"], "AUDITED")
+        self.assertGreater(res_id["pattern_score"], 15, f"ID slop must fail strict threshold: {res_id}")
+        tells_id = res_id.get("structural_tells", {})
+        for key in (
+            "copula_avoidance",
+            "negative_parallelism",
+            "shallow_participial",
+            "false_ranges",
+            "promotional_buzzwords",
+            "bold_bullet_spam",
+            "over_signposting",
+        ):
+            self.assertGreater(tells_id.get(key, 0), 0, f"ID structural tell '{key}' not detected: {tells_id}")
+
+        code_and_frontmatter = (
+            "---\n"
+            "title: \"Test\"\n"
+            "notes:\n"
+            "- **Alpha**: ignored in yaml\n"
+            "- **Beta**: ignored in yaml\n"
+            "- **Gamma**: ignored in yaml\n"
+            "---\n\n"
+            "# Methodology\n\n"
+            "Three indexes were tested. "
+            "After flushing operating system page caches across five warm runs on 1.2 million synthetic PostgreSQL order rows, median read latency dropped from 42 ms to 9 ms while bulk inserts slowed by 14%. "
+            "Peak RAM stayed below 180 MB. "
+            "Because each write still updated two secondary B-tree pages on a single NVMe SSD, write amplification doubled whenever concurrent clients saturated the WAL buffer.\n\n"
+            "```markdown\n"
+            "- **One**: inside fenced code\n"
+            "- **Two**: inside fenced code\n"
+            "- **Three**: inside fenced code\n"
+            "```\n"
+        )
+        res_clean = audit_forensics.analyze_text(code_and_frontmatter)
+        self.assertEqual(res_clean["status"], "AUDITED")
+        self.assertEqual(res_clean.get("structural_tells", {}).get("bold_bullet_spam", 0), 0, "Fenced code and frontmatter must not trigger bold_bullet_spam")
+        self.assertLessEqual(res_clean["pattern_score"], 15, f"Clean technical prose must pass strict threshold: {res_clean}")
+
+        crlf_fenced = "```markdown\r\n- **One**: a\r\n- **Two**: b\r\n- **Three**: c\r\n```\r\n"
+        self.assertEqual(audit_forensics.count_bold_bullet_spam(crlf_fenced), 0, "CRLF fenced code blocks must not trigger bold_bullet_spam")
+
+    def test_readme_preview_banner_asset(self):
+        import struct
+        banner_path = os.path.join(ROOT_DIR, "assets", "nyerast-readme-banner.png")
+        self.assertTrue(os.path.isfile(banner_path), "Missing assets/nyerast-readme-banner.png")
+        with open(banner_path, "rb") as f:
+            header = f.read(24)
+        self.assertEqual(header[:8], b"\x89PNG\r\n\x1a\n", "Banner must be a valid PNG")
+        width, height = struct.unpack(">II", header[16:24])
+        self.assertEqual((width, height), (1280, 640), f"Banner must be 1280x640, got {width}x{height}")
+
+        assets_dir = os.path.join(ROOT_DIR, "assets")
+        for fname in os.listdir(assets_dir):
+            self.assertNotIn("comparison-sheet", fname)
+            self.assertNotRegex(fname, r"-v[123]-", f"Unselected candidate banner leaked into assets/: {fname}")
+
+        with open(os.path.join(ROOT_DIR, "README.md"), "r", encoding="utf-8") as f:
+            readme = f.read()
+        self.assertIn('src="assets/nyerast-readme-banner.png"', readme)
+
+    def test_audit_forensics_short_preface_passes_and_monotony_fails(self):
+        short_preface = (
+            "# KATA PENGANTAR {-}\n\n"
+            'Puji syukur ke hadirat Tuhan Yang Maha Esa atas terselesaikannya penyusunan dokumen berjudul **"Uji Sistem"**.\n\n'
+            "Dokumen ini disusun menggunakan pipeline Nyerast berbasis Markdown modular, Pandoc, Typst, dan OpenXML untuk menghasilkan keluaran PDF serta DOCX yang konsisten.\n\n"
+            "Ucapan terima kasih disampaikan kepada dosen pembimbing, rekan sejawat, serta pihak institusi yang telah memberikan dukungan dan masukan selama penyusunan naskah ini.\n"
+        )
+        res_preface = audit_forensics.analyze_text(short_preface)
+        self.assertEqual(res_preface["status"], "AUDITED")
+        self.assertLessEqual(res_preface["pattern_score"], 15, f"Short 3-sentence preface with 0 tells must pass strict: {res_preface}")
+
+        robotic_monotony = " ".join([
+            "The system processes each input file through a fixed parser stage cleanly.",
+            "The module validates every output field against a static schema definition daily.",
+            "The runner executes each build target inside a clean temporary folder safely.",
+            "The filter converts every heading node into a numbered section element quickly.",
+            "The script updates every page reference inside the final archive package reliably.",
+            "The tester checks every sample project across the local build pipeline regularly.",
+            "The packer writes every source artifact into a single release bundle neatly.",
+        ])
+        res_mono = audit_forensics.analyze_text(robotic_monotony)
+        self.assertEqual(res_mono["status"], "AUDITED")
+        self.assertGreater(res_mono["pattern_score"], 15, f"7 uniform-length robotic sentences must exceed strict threshold: {res_mono}")
+
+    def test_report_doctor_journal_mode_does_not_require_cover_md(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            os.makedirs(os.path.join(tmpdir, "chapters"), exist_ok=True)
+            with open(os.path.join(tmpdir, "metadata.yml"), "w", encoding="utf-8") as f:
+                f.write('---\ntitle: "IEEE Paper"\npreset: "ieee-paper"\ndoc_type: "journal"\nauthor:\n  - name: "Ada"\ninstitution: "MIT"\nyear: "2026"\n...\n')
+            with open(os.path.join(tmpdir, "references.bib"), "w", encoding="utf-8") as f:
+                f.write("@book{k1, title={Book}, year={2026}}\n")
+            with open(os.path.join(tmpdir, "chapters", "chapter1.md"), "w", encoding="utf-8") as f:
+                f.write("# INTRODUCTION\n\nSee [@k1].\n")
+            self.assertEqual(report_doctor.detect_doc_type(os.path.join(tmpdir, "metadata.yml"), ROOT_DIR), "journal")
+            proc = subprocess.run(
+                [sys.executable, os.path.join(ROOT_DIR, "scripts", "report-doctor.py"), tmpdir, "--json"],
+                capture_output=True,
+                text=True,
+            )
+            payload = json.loads(proc.stdout)
+            req_names = [item["file"] for item in payload["required_files"]]
+            self.assertNotIn("cover.md", req_names, "Journal workspace must not require cover.md in report-doctor.py")
+
+    def test_template_typ_top_level_page_numbering_and_table_caption_docs(self):
+        with open(os.path.join(ROOT_DIR, "templates", "default", "template.typ"), "r", encoding="utf-8") as f:
+            tpl = f.read()
+        self.assertIn('numbering: if is-journal { "1" } else { "i" }', tpl)
+        self.assertIn("#page(numbering: none)[", tpl)
+        self.assertNotIn('#set page(numbering: "1")', tpl)
+        self.assertNotIn('#set page(numbering: "i")', tpl)
+        self.assertIn("$endif$ $it.nip$", tpl, "Approval sheet must keep a space between ID prefix and supervisor number")
+        self.assertIn("$endif$ $approval.dean.nip$", tpl, "Approval sheet must keep a space between ID prefix and dean number")
+
+        for rel in ("docs/prompt.md", "docs/syntax-cheatsheet.md"):
+            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                txt = f.read()
+            self.assertNotIn("{#tbl:", txt, f"{rel} should not instruct pandoc-crossref {{#tbl:...}} table captions")
 
 
 if __name__ == "__main__":

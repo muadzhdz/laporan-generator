@@ -1,8 +1,12 @@
 <p align="center">
+  <img src="assets/nyerast-readme-banner.png" alt="Nyerast: From markdown to published papers. npx nyerast init" width="100%" />
+</p>
+
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/nyerast-lockup-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="assets/nyerast-lockup-light.svg" />
-    <img src="assets/nyerast-lockup-light.svg" alt="Nyerast" width="420" />
+    <img src="assets/nyerast-lockup-light.svg" alt="Nyerast" width="260" />
   </picture>
 </p>
 

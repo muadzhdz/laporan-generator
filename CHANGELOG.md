@@ -25,7 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **ElementTree OpenXML Post-Processor**: Migrated `scripts/finalize-docx.py` from regex XML mutation to `xml.etree.ElementTree` AST processing (zero `re.sub` XML writes, preserving all root `xmlns:*` declarations and `mc:Ignorable` prefixes), and added bilingual English/Indonesian heading classification to `finalize-docx.py` and `docx-pagenum.py`.
 - **Flexible Chapter Discovery**: Build, doctor, stats, and audit pipelines naturally sort all non-cover `chapters/*.md` files (supporting `chapter1-*.md`, `section1-*.md`, and legacy `bab1-*.md`).
 - **Renamed Preset Guide & Stale-Mirror Cleanup**: Renamed `docs/campus-guide.md` to `docs/preset-guide.md`, exposed `nyerast://docs/preset-guide` (retaining a read alias for `nyerast://docs/campus-guide`), and updated `lib/sync-hosts.js` to purge deleted docs/presets during internal resource sync.
-- **100% English Codebase, Scripts, Docs, Templates & Issue Templates**: Rewrote `templates/default/`, Python helper scripts, `test.sh`, GitHub issue templates, and all canonical Markdown documentation in English.
+- **English-First Codebase, Core Templates, Docs & Issue Templates**: Rewrote `templates/default/`, Python helper scripts, `test.sh`, GitHub issue templates, and all canonical Markdown documentation in English (preserving Indonesian phrasing inside regional campus presets and Indonesian sample projects).
 - **Node 24 CI & Release Workflows**: Upgraded `.github/workflows/build.yml` and `.github/workflows/release.yml` to `actions/checkout@v7`, `actions/setup-node@v7`, `actions/setup-python@v7`, `nyerast` CLI commands, and combined EN + ID sample release assets.
 
 ### Removed

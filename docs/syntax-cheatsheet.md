@@ -57,7 +57,7 @@ Place local images in `images/` (legacy `gambar/` is also supported) and referen
 Use standard Pandoc pipe tables with a caption prefixed by `:`:
 
 ```markdown
-: Cross-Platform Support Matrix {#tbl:platforms}
+: Cross-Platform Support Matrix
 
 | Platform | Minimum Version | Support Status |
 | :--- | :---: | :--- |

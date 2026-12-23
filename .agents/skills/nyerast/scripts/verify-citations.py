@@ -105,6 +105,8 @@ def parse_bib_file(bib_path):
     raw_entries = re.split(r"@([a-zA-Z]+)\s*\{", content)
     for i in range(1, len(raw_entries), 2):
         entry_type = raw_entries[i].strip().lower()
+        if entry_type in {"comment", "preamble", "string"}:
+            continue
         body = raw_entries[i + 1] if i + 1 < len(raw_entries) else ""
         lines = body.split("\n")
         first_line = lines[0].strip()

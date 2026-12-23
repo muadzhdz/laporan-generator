@@ -908,6 +908,119 @@ async function runTests() {
     }
     console.log("  ✔ [M6] Init escaping/YAML/CLI/ID defaults and watch scheduler tests passed");
 
+    // Milestone 7: AC-1 (single-author collapse, CLI flag parity & precedence, help), AC-2 (shared appendLimited, watch SIGTERM/error)
+    const singleAuthIdDir = path.join(tmpRoot, "m7-single-author-id");
+    const singleAuthIdRes = runCli(["init", singleAuthIdDir, "--preset", "ui-skripsi", "--author", "Budi Santoso", "--author-id", "22001122"]);
+    assert.strictEqual(singleAuthIdRes.status, 0, singleAuthIdRes.stderr);
+    const singleAuthIdMeta = fs.readFileSync(path.join(singleAuthIdDir, "metadata.yml"), "utf8");
+    assert.ok(singleAuthIdMeta.includes('name: "Budi Santoso"'));
+    assert.ok(singleAuthIdMeta.includes('nim: "22001122"'));
+    assert.strictEqual(singleAuthIdMeta.includes("Author Two"), false, "Single --author must collapse Author Two");
+    assert.strictEqual(singleAuthIdMeta.includes("Author Three"), false, "Single --author must collapse Author Three");
+    assert.strictEqual((singleAuthIdMeta.match(/^\s*-\s*name:/gm) || []).length, 1, "Single --author must produce exactly 1 author entry");
+
+    const singleAuthEnDir = path.join(tmpRoot, "m7-single-author-en");
+    const singleAuthEnRes = runCli(["init", singleAuthEnDir, "--preset", "standard", "--author", "Jane Doe"]);
+    assert.strictEqual(singleAuthEnRes.status, 0, singleAuthEnRes.stderr);
+    const singleAuthEnMeta = fs.readFileSync(path.join(singleAuthEnDir, "metadata.yml"), "utf8");
+    assert.ok(singleAuthEnMeta.includes('name: "Jane Doe"'));
+    assert.strictEqual(singleAuthEnMeta.includes("Author Two"), false, "EN --author must collapse Author Two");
+    assert.strictEqual(singleAuthEnMeta.includes("Author Three"), false, "EN --author must collapse Author Three");
+    assert.strictEqual((singleAuthEnMeta.match(/^\s*-\s*name:/gm) || []).length, 1);
+
+    const noAuthEnDir = path.join(tmpRoot, "m7-no-author-en");
+    const noAuthEnRes = runCli(["init", noAuthEnDir, "--preset", "standard"]);
+    assert.strictEqual(noAuthEnRes.status, 0, noAuthEnRes.stderr);
+    const noAuthEnMeta = fs.readFileSync(path.join(noAuthEnDir, "metadata.yml"), "utf8");
+    assert.ok(noAuthEnMeta.includes("Author One") && noAuthEnMeta.includes("Author Two") && noAuthEnMeta.includes("Author Three"), "Omitting --author must preserve default template authors");
+
+    const cliLofLotDir = path.join(tmpRoot, "m7-cli-lof-lot");
+    const cliLofLotRes = runCli(["init", cliLofLotDir, "--preset", "standard", "--list-of-figures", "--list-of-tables"]);
+    assert.strictEqual(cliLofLotRes.status, 0, cliLofLotRes.stderr);
+    const cliLofLotSettings = buildMod.resolveDocumentSettings(cliLofLotDir);
+    assert.strictEqual(cliLofLotSettings.showListOfFigures, true, "CLI --list-of-figures must enable LOF");
+    assert.strictEqual(cliLofLotSettings.showListOfTables, true, "CLI --list-of-tables must enable LOT");
+
+    const cliAliasDir = path.join(tmpRoot, "m7-cli-lof-alias");
+    const cliAliasRes = runCli(["init", cliAliasDir, "--preset", "standard", "--daftar-gambar", "--daftar-tabel"]);
+    assert.strictEqual(cliAliasRes.status, 0, cliAliasRes.stderr);
+    const cliAliasSettings = buildMod.resolveDocumentSettings(cliAliasDir);
+    assert.strictEqual(cliAliasSettings.showListOfFigures, true, "CLI --daftar-gambar alias must enable LOF");
+    assert.strictEqual(cliAliasSettings.showListOfTables, true, "CLI --daftar-tabel alias must enable LOT");
+
+    const cliPrecDir = path.join(tmpRoot, "m7-cli-lof-prec");
+    const cliPrecRes = runCli(["init", cliPrecDir, "--preset", "standard", "--list-of-figures=false", "--daftar-gambar"]);
+    assert.strictEqual(cliPrecRes.status, 0, cliPrecRes.stderr);
+    const cliPrecSettings = buildMod.resolveDocumentSettings(cliPrecDir);
+    assert.strictEqual(cliPrecSettings.showListOfFigures, false, "CLI --list-of-figures=false must take precedence over --daftar-gambar");
+    const cliPrecMeta = fs.readFileSync(path.join(cliPrecDir, "metadata.yml"), "utf8");
+    assert.strictEqual(/^daftar_gambar:\s*true/m.test(cliPrecMeta), false, "Primary --list-of-figures must not write contradictory daftar_gambar: true");
+
+    const blankLineTpl = path.join(tmpRoot, "m7-blankline-tpl");
+    fs.mkdirSync(path.join(blankLineTpl, "chapters"), { recursive: true });
+    fs.writeFileSync(path.join(blankLineTpl, "template.typ"), "#set page()\n", "utf8");
+    fs.writeFileSync(
+      path.join(blankLineTpl, "metadata.yml"),
+      '---\ntitle: "Blank Line Test"\nauthor:\n  - name: "One"\n    nim: "1"\n  - name: "Two"\n    nim: "2"\n\ninstitution: "MIT"\npreset: "standard"\n...\n',
+      "utf8"
+    );
+    fs.writeFileSync(path.join(blankLineTpl, "cover.md"), "# PREFACE {-}\n", "utf8");
+    fs.writeFileSync(path.join(blankLineTpl, "references.bib"), "", "utf8");
+    fs.writeFileSync(path.join(blankLineTpl, "logo.jpg"), "x", "utf8");
+    const blankLineDir = path.join(tmpRoot, "m7-blankline-proj");
+    initMod.initProject({ targetDir: blankLineDir, templateDir: blankLineTpl, author: "Jane", silent: true });
+    const blankLineMeta = fs.readFileSync(path.join(blankLineDir, "metadata.yml"), "utf8");
+    assert.ok(blankLineMeta.includes('institution: "MIT"'), "Blank line after author block must not swallow following top-level YAML keys");
+    assert.ok(blankLineMeta.includes('name: "Jane"'));
+    assert.strictEqual(blankLineMeta.includes('"Two"'), false);
+
+    for (const flag of ["--lang", "--doc-type", "--list-of-figures", "--list-of-tables"]) {
+      assert.strictEqual(helpRes.stdout.includes(flag), true, "nyerast help must document " + flag);
+    }
+
+    assert.strictEqual(typeof buildMod.appendLimited, "function", "lib/build.js must export appendLimited");
+    assert.strictEqual(typeof buildMod.OUTPUT_LIMIT, "number", "lib/build.js must export OUTPUT_LIMIT");
+    const mcpSrc = fs.readFileSync(path.join(ROOT, "lib/mcp.js"), "utf8");
+    assert.strictEqual(/function\s+appendLimited\s*\(/.test(mcpSrc), false, "lib/mcp.js must not duplicate appendLimited");
+    assert.ok(mcpSrc.includes("appendLimited"), "lib/mcp.js must import and use appendLimited from lib/build.js");
+
+    const watchSrc = fs.readFileSync(path.join(ROOT, "lib/watch.js"), "utf8");
+    assert.ok(watchSrc.includes("SIGTERM"), "lib/watch.js must handle SIGTERM");
+    assert.ok(watchSrc.includes('.on("error"') || watchSrc.includes(".on('error'"), "lib/watch.js must attach watcher error handlers");
+    let capturedWatchError = null;
+    const EventEmitter = require("events");
+    const fakeWatcher = new EventEmitter();
+    fakeWatcher.close = () => {};
+    const watchErrDir = path.join(tmpRoot, "m7-watch-err");
+    fs.mkdirSync(watchErrDir, { recursive: true });
+    fs.writeFileSync(path.join(watchErrDir, "metadata.yml"), 'title: "WatchErr"\n', "utf8");
+    const watchHandle = watchMod.runWatch([watchErrDir], {
+      watchFn: () => fakeWatcher,
+      onWatchError: (err) => { capturedWatchError = err; },
+      registerSignals: false
+    });
+    fakeWatcher.emit("error", new Error("ENOSPC simulated"));
+    watchHandle.cleanup();
+    assert.ok(capturedWatchError && /ENOSPC simulated/.test(capturedWatchError.message), "Watcher error event must be handled without throwing");
+
+    fs.mkdirSync(path.join(watchErrDir, "chapters"), { recursive: true });
+    const syncErrors = [];
+    let closedFirst = false;
+    const firstWatcher = new EventEmitter();
+    firstWatcher.close = () => { closedFirst = true; };
+    const syncHandle = watchMod.runWatch([watchErrDir], {
+      watchFn: (dir) => {
+        if (dir.endsWith("chapters")) throw new Error("ENOSPC sync throw");
+        return firstWatcher;
+      },
+      onWatchError: (err) => { syncErrors.push(err.message); },
+      registerSignals: false
+    });
+    assert.deepStrictEqual(syncErrors, ["ENOSPC sync throw"], "Synchronous watchFn throw must route to onWatchError");
+    syncHandle.cleanup();
+    assert.strictEqual(closedFirst, true, "Previously opened watcher must still be tracked and closed on cleanup");
+    console.log("  ✔ [M7] Single-author collapse, CLI LOF/LOT parity, shared appendLimited, and watch error/SIGTERM checks passed");
+
     console.log("\nAll Nyerast engine and CLI tests passed!");
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });

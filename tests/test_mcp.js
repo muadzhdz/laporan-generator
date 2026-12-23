@@ -706,6 +706,36 @@ async function runMcpTest() {
   assert.strictEqual(partialFailPayload.pdfGenerated, true);
   assert.strictEqual(partialFailPayload.docxGenerated, false);
   console.log("  ✔ [OK] MCP live stdio total-failure and partial-failure nyerast_build verified");
+
+  const mcpSingleAuthDir = path.join(tempRoot, "mcp-single-author-m7");
+  send({
+    jsonrpc: "2.0",
+    id: 30,
+    method: "tools/call",
+    params: {
+      name: "nyerast_init",
+      arguments: {
+        target_dir: mcpSingleAuthDir,
+        preset: "ui-skripsi",
+        title: "MCP Author Collapse Test",
+        author_name: "Dr. Ada Lovelace",
+        author_id: "1843001",
+        list_of_figures: true,
+        list_of_tables: true
+      }
+    }
+  });
+  const mcpSingleAuthRes = await waitForResponse(30);
+  assert.strictEqual(mcpSingleAuthRes.result.isError, undefined, JSON.stringify(mcpSingleAuthRes.result));
+  const mcpSingleMeta = fs.readFileSync(path.join(mcpSingleAuthDir, "metadata.yml"), "utf8");
+  assert.ok(mcpSingleMeta.includes('name: "Dr. Ada Lovelace"'));
+  assert.ok(mcpSingleMeta.includes('nim: "1843001"'));
+  assert.strictEqual(mcpSingleMeta.includes("Author Two"), false, "MCP nyerast_init author_name must collapse dummy authors");
+  assert.strictEqual(mcpSingleMeta.includes("Author Three"), false);
+  assert.strictEqual((mcpSingleMeta.match(/^\s*-\s*name:/gm) || []).length, 1);
+  assert.ok(/list_of_figures:\s*true/.test(mcpSingleMeta), "MCP nyerast_init must support list_of_figures");
+  assert.ok(/list_of_tables:\s*true/.test(mcpSingleMeta), "MCP nyerast_init must support list_of_tables");
+  console.log("  ✔ [OK] MCP nyerast_init single-author collapse and list_of_figures/list_of_tables parity verified");
   console.log("  ✔ [OK] MCP init, PDF/DOCX build, import, audit, boundary, dedupe, and diagnostic JSON");
 
   runHostSyncUninstallTests();

@@ -58,14 +58,71 @@ FORMULAIC_STARTERS = [
     r"^consequently\b",
 ]
 
+STRUCTURAL_TELL_PATTERNS = {
+    "copula_avoidance": [
+        r"\b(?:serves?|stands?|acts?|functions?)\s+as\s+(?:a|an|the)\b",
+        r"\bboasts?\s+(?:a|an|the)\b",
+        r"\bfeatures?\s+(?:a|an)\s+(?:robust|comprehensive|seamless|innovative|unique)\b",
+        r"\b(?:berfungsi|berperan|hadir)\s+sebagai\b",
+        r"\bmenjadi\s+(?:pilar|fondasi|bukti|tonggak)\b",
+    ],
+    "negative_parallelism": [
+        r"\bnot\s+(?:just|merely|only|simply)\b[^.!?\n]{1,120}\b(?:but(?:\s+also)?|rather|instead)\b",
+        r"\bless\s+(?:about\s+)?[a-z]+\s*,\s*more\s+(?:about\s+)?[a-z]+\b",
+        r"\bbukan\s+(?:sekadar|sekedar|hanya)\b[^.!?\n]{1,120}\b(?:melainkan|tetapi(?:\s+juga)?|namun)\b",
+        r"\btidak\s+(?:hanya|sekadar|sekedar)\b[^.!?\n]{1,120}\b(?:melainkan|tetapi\s+juga|namun\s+juga)\b",
+    ],
+    "shallow_participial": [
+        r",\s*(?:highlighting|underscoring|reflecting|symbolizing|showcasing|demonstrating\s+the\s+(?:importance|value|power)|emphasizing\s+the\s+(?:need|importance))\b",
+        r",\s*(?:menyoroti|menggarisbawahi|mencerminkan|melambangkan|menegaskan\s+pentingnya|menunjukkan\s+betapa\s+penting)\b",
+    ],
+    "false_ranges": [
+        r"(?<!\bfell\s)(?<!\bdropped\s)(?<!\brose\s)(?<!\bincreased\s)(?<!\bdecreased\s)(?<!\bchanged\s)(?<!\branged\s)(?<!\bmoved\s)(?<!\bswitched\s)(?<!\bmigrated\s)(?<!\bconverted\s)\bfrom\s+(?:theory|concept|syntax|idea|vision|data|design|inception|startups?|novices?|local|simple|small)\b[^.!?\n]{0,30}\bto\s+(?:practice|reality|soul|execution|impact|production|enterprises?|experts?|global|complex|large|scale|mastery)\b",
+        r"\b(?:mulai\s+dari|dari)\s+(?:konsep|teori|ide|perancangan|tahap\s+awal|skala\s+kecil|pemula)\b[^.!?\n]{0,35}\b(?:hingga|sampai(?:\s+ke)?|menuju)\s+(?:implementasi|praktik|realitas|masa\s+depan|produksi|skala\s+besar|eksekusi)\b",
+    ],
+    "promotional_buzzwords": [
+        r"\b(?:groundbreaking|breathtaking|game-changing|unmatched|unparalleled|revolutionary|transformative|cutting-edge|next-generation|must-visit|nestled\s+in\s+the\s+heart\s+of|thrilled\s+to\s+unveil)\b",
+        r"\b(?:revolusioner|terobosan\s+luar\s+biasa|tiada\s+tanding|tak\s+tertandingi|terdepan\s+di\s+kelasnya|mengubah\s+permainan|masa\s+depan\s+yang\s+cerah)\b",
+    ],
+    "over_signposting": [
+        r"\b(?:it\s+is\s+worth\s+noting(?:\s+that)?|it\s+should\s+be\s+noted(?:\s+that)?|in\s+conclusion\s*,?\s*it\s+can\s+be\s+stated|as\s+mentioned\s+previously\s*,?\s*it\s+is\s+important|let\s+us\s+delve\s+into|here\s+is\s+what\s+you\s+need\s+to\s+know|that\s+is\s+the\s+real\s+win|let\s+that\s+sink\s+in)\b",
+        r"\b(?:perlu\s+dicatat\s+bahwa|penting\s+untuk\s+dicatat\s+bahwa|sebagai\s+penutup\s*,?\s*dapat\s+disimpulkan|dapat\s+dikatakan\s+bahwa\s+secara\s+keseluruhan|hal\s+ini\s+menjadi\s+kemenangan\s+nyata)\b",
+    ],
+}
+
 ABBREVIATIONS = (
     "dr.", "prof.", "ir.", "h.", "s.pd.", "m.pd.", "s.t.", "m.t.", "s.kom.", "m.kom.",
     "dll.", "dsb.", "dst.", "ttg.", "hal.", "no.", "vol.", "al.", "etc.", "e.g.", "i.e."
 )
 
+
+def strip_frontmatter_and_fences(text):
+    stripped = re.sub(r"\A---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)(?:\r?\n|$)", "\n", text)
+    stripped = re.sub(r"(?m)^(`{3,}|~{3,})[^\n]*\r?\n[\s\S]*?^\1[ \t]*\r?$", "\n", stripped)
+    return stripped
+
+
+def count_bold_bullet_spam(raw_text):
+    prose_only = strip_frontmatter_and_fences(raw_text)
+    bullet_rx = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+\*\*[^*\n]{1,60}\*\*\s*[:—-]")
+    streak = 0
+    spam_blocks = 0
+    for line in prose_only.splitlines():
+        if bullet_rx.match(line):
+            streak += 1
+        elif line.strip() == "":
+            continue
+        else:
+            if streak >= 3:
+                spam_blocks += 1
+            streak = 0
+    if streak >= 3:
+        spam_blocks += 1
+    return spam_blocks
+
+
 def clean_markdown(text):
-    text = re.sub(r"^---[\s\S]*?---", " ", text, flags=re.MULTILINE)
-    text = re.sub(r"```[\s\S]*?```", " ", text)
+    text = strip_frontmatter_and_fences(text)
     text = re.sub(r"`[^`]+`", " ", text)
     text = re.sub(r"\$\$[\s\S]*?\$\$", " ", text)
     text = re.sub(r"\$[^$]+\$", " ", text)
@@ -81,6 +138,7 @@ def clean_markdown(text):
     text = re.sub(r"@[a-zA-Z0-9_:-]+", " ", text)
     text = re.sub(r"\s+", " ", text)
     return text.strip()
+
 
 def split_into_sentences(text):
     raw_parts = re.split(r"(?<=[.!?])\s+", text)
@@ -104,6 +162,7 @@ def split_into_sentences(text):
         sentences.append(buffer)
     return sentences
 
+
 def calculate_mattr(words, window_size=50):
     if len(words) < window_size:
         return len(set(words)) / max(1, len(words))
@@ -113,6 +172,19 @@ def calculate_mattr(words, window_size=50):
         window = words[i:i + window_size]
         ttr_sum += len(set(window)) / window_size
     return ttr_sum / steps
+
+
+def detect_structural_tells(raw_text, cleaned_text):
+    text_lower = cleaned_text.lower()
+    counts = {}
+    for category, patterns in STRUCTURAL_TELL_PATTERNS.items():
+        total = 0
+        for pat in patterns:
+            total += len(re.findall(pat, text_lower))
+        counts[category] = total
+    counts["bold_bullet_spam"] = count_bold_bullet_spam(raw_text)
+    return counts
+
 
 def analyze_text(text):
     cleaned = clean_markdown(text)
@@ -132,6 +204,8 @@ def analyze_text(text):
             "word_count": word_count,
             "sentence_count": sentence_count,
             "pattern_score": 0,
+            "structural_tells": {},
+            "structural_tells_count": 0,
         }
     lengths = [cnt for _, cnt in valid_sentences]
     mean_len = sum(lengths) / sentence_count
@@ -153,14 +227,20 @@ def analyze_text(text):
         s_lower = s.strip().lower()
         if any(re.search(pat, s_lower) for pat in FORMULAIC_STARTERS):
             formulaic_count += 1
+    structural_tells = detect_structural_tells(text, cleaned)
+    structural_tells_count = sum(structural_tells.values())
     penalty = 0
-    if cv < 0.42:
-        penalty += (0.42 - cv) * 80
-    if mean_adj_delta < 12.0:
-        penalty += (12.0 - mean_adj_delta) * 2.5
+    if sentence_count >= 6:
+        if cv < 0.32:
+            penalty += (0.32 - cv) * 55
+        if mean_adj_delta < 6.0:
+            penalty += (6.0 - mean_adj_delta) * 2.0
     if mattr < 0.70:
         penalty += (0.70 - mattr) * 50
     penalty += len(cliches_found) * 12
+    for count in structural_tells.values():
+        if count > 0:
+            penalty += 7 + min(6, (count - 1) * 2)
     if em_dash_count > (word_count / 300):
         penalty += (em_dash_count - (word_count / 300)) * 5
     if (formulaic_count / sentence_count) > 0.25:
@@ -181,10 +261,13 @@ def analyze_text(text):
         "mattr": round(mattr, 3),
         "cliches_count": sum(cnt for _, cnt in cliches_found),
         "cliches_details": cliches_found,
+        "structural_tells": structural_tells,
+        "structural_tells_count": structural_tells_count,
         "em_dash_count": em_dash_count,
         "formulaic_starters_count": formulaic_count,
         "formulaic_ratio": round(formulaic_count / sentence_count, 3),
     }
+
 
 def collect_files(target):
     if os.path.isfile(target):
@@ -195,6 +278,7 @@ def collect_files(target):
             files.extend(glob.glob(os.path.join(target, "**", ext), recursive=True))
         return sorted(files)
     return sorted(glob.glob(target))
+
 
 def main():
     parser = argparse.ArgumentParser(description="Nyerast Heuristic Writing Pattern Audit")
@@ -289,10 +373,14 @@ def main():
         delta = res["mean_adj_delta"]
         mattr = res["mattr"]
         cl = res["cliches_count"]
-        print(f"[*] {rel:32} | {v:19} | PatternScore={p:2}/98 | CV={cv:0.3f} | Delta={delta:0.2f} | MATTR={mattr:0.3f} | Cliches={cl}")
+        st = res.get("structural_tells_count", 0)
+        print(f"[*] {rel:32} | {v:19} | PatternScore={p:2}/98 | CV={cv:0.3f} | Delta={delta:0.2f} | MATTR={mattr:0.3f} | Cliches={cl} | Tells={st}")
         if res["cliches_details"]:
             for item, cnt in res["cliches_details"]:
                 print(f"    ! Cliche found: '{item}' ({cnt}x)")
+        for tell_name, cnt in (res.get("structural_tells") or {}).items():
+            if cnt > 0:
+                print(f"    ! Structural tell: {tell_name} ({cnt}x)")
 
     print("-" * 70)
     status_msg = "PASSED (FEW PATTERN FLAGS)" if not failed_strict else "FAILED (PATTERN SCORE THRESHOLD EXCEEDED)"
@@ -300,6 +388,7 @@ def main():
     print("This score measures heuristic writing patterns; it is not an AI probability or proof of authorship.")
     print("=" * 70)
     sys.exit(1 if failed_strict else 0)
+
 
 if __name__ == "__main__":
     main()

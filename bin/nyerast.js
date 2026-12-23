@@ -70,6 +70,10 @@ function showHelp() {
     --title <text>          Set manuscript title during init
     --author <name>         Set primary author name during init (--author-id for student/staff ID)
     --institution <name>    Set institution during init (--faculty, --department, --year)
+    --lang <en|id>          Set document output language during init (overrides preset default)
+    --doc-type <type>       Set document mode during init (thesis or journal)
+    --list-of-figures       Enable List of Figures during init (alias: --daftar-gambar)
+    --list-of-tables        Enable List of Tables during init (alias: --daftar-tabel)
     --eject-template        Copy template.typ, docx.lua, reference.docx, and CSL styles locally
     --overwrite-author-files  Explicitly overwrite existing author files during init
     --strict            Fail audit when heuristic writing-pattern score exceeds 15

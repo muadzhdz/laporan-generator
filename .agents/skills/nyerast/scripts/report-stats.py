@@ -165,7 +165,11 @@ def main():
     bib_count = 0
     if os.path.isfile("references.bib"):
         with open("references.bib", "r", encoding="utf-8") as f:
-            bib_count = len(re.findall(r"@\w+\s*\{", f.read()))
+            bib_count = sum(
+                1
+                for entry_type in re.findall(r"@([a-zA-Z]+)\s*\{", f.read())
+                if entry_type.lower() not in {"comment", "preamble", "string"}
+            )
 
     est_pages = max(1, round(total_words / 280))
     read_mins = max(1, round(total_words / 200))
