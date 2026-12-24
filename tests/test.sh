@@ -597,11 +597,14 @@ else
   fail "nyerast CLI router missing mcp command"
 fi
 
-if node tests/test_mcp.js >/dev/null 2>&1; then
+MCP_LOG="/tmp/nyerast-test-mcp-$$.log"
+if node tests/test_mcp.js >"$MCP_LOG" 2>&1; then
   pass "MCP Server integration test suite passed 100% (tests/test_mcp.js)"
 else
   fail "MCP Server integration test failed"
+  tail -n 40 "$MCP_LOG"
 fi
+rm -f "$MCP_LOG"
 echo ""
 
 echo "[T26] Document Ingestion Pipeline check (scripts/ingest.py)"

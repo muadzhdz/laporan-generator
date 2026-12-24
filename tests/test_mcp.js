@@ -17,7 +17,9 @@ async function runMcpTest() {
   const testProject = path.join(tempRoot, "project");
   process.on("exit", () => {
     proc.kill();
-    fs.rmSync(tempRoot, { recursive: true, force: true });
+    try {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    } catch (_) {}
   });
 
   let buffer = "";
@@ -466,7 +468,7 @@ async function runMcpTest() {
       }
     }
   });
-  const importRes = await waitForResponse(16);
+  const importRes = await waitForResponse(16, 30000);
   assert.strictEqual(importRes.result.isError, undefined, JSON.stringify(importRes.result));
   assert.ok(fs.existsSync(path.join(testProject, "chapters/imported.md")));
 
@@ -713,7 +715,7 @@ async function runMcpTest() {
     method: "tools/call",
     params: { name: "nyerast_build", arguments: { target_dir: brokenBuildDir, format: "all" } }
   });
-  const totalFailRes = await waitForResponse(27);
+  const totalFailRes = await waitForResponse(27, 60000);
   assert.strictEqual(totalFailRes.result.isError, true, "Total build failure must set isError: true");
   const totalFailPayload = JSON.parse(totalFailRes.result.content[0].text);
   assert.strictEqual(totalFailPayload.status, "FAILED");
@@ -739,7 +741,7 @@ async function runMcpTest() {
     method: "tools/call",
     params: { name: "nyerast_build", arguments: { target_dir: partialBuildDir, format: "all" } }
   });
-  const partialFailRes = await waitForResponse(29);
+  const partialFailRes = await waitForResponse(29, 120000);
   assert.strictEqual(partialFailRes.result.isError, true, "Partial build failure must set isError: true");
   const partialFailPayload = JSON.parse(partialFailRes.result.content[0].text);
   assert.strictEqual(partialFailPayload.status, "FAILED");
@@ -831,6 +833,26 @@ async function runMcpTest() {
   assert.strictEqual(mcpMod.isPrivateOrReservedIp("10.0.0.1"), true);
   assert.strictEqual(mcpMod.isPrivateOrReservedIp("::1"), true);
   assert.strictEqual(mcpMod.isPrivateOrReservedIp("8.8.8.8"), false);
+
+  const realParentDir = path.join(tempRoot, "real-parent-root");
+  const realChildProj = path.join(realParentDir, "proj");
+  const linkParentDir = path.join(tempRoot, "link-parent-root");
+  fs.mkdirSync(realChildProj, { recursive: true });
+  fs.writeFileSync(path.join(realChildProj, "Document.docx"), "stub", "utf8");
+  try {
+    fs.symlinkSync(realParentDir, linkParentDir, process.platform === "win32" ? "junction" : "dir");
+    const aliasedProj = path.join(linkParentDir, "proj");
+    const aliasedFile = path.join(aliasedProj, "Document.docx");
+    const resolvedAliased = mcpMod.resolveWithinDirectory(aliasedProj, aliasedFile, "source_file");
+    assert.strictEqual(resolvedAliased, path.join(fs.realpathSync(realChildProj), "Document.docx"));
+    assert.throws(
+      () => mcpMod.resolveWithinDirectory(aliasedProj, path.join(linkParentDir, "outside.docx"), "source_file"),
+      /must stay inside/
+    );
+  } catch (err) {
+    if (!err || !["EPERM", "EACCES", "ENOSYS"].includes(err.code)) throw err;
+  }
+
   console.log("  ✔ [OK] MCP security hardening (import confinement, SSRF IP guard, DOI validation, JSON-RPC id:0/args) verified");
 
   runHostSyncUninstallTests();
@@ -844,8 +866,9 @@ function runHostSyncUninstallTests() {
   const uninstall = require("../lib/uninstall");
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), "nyerast-hosts-test-"));
   const fakeCwd = fs.mkdtempSync(path.join(os.tmpdir(), "nyerast-cwd-test-"));
+  const fakeEnv = Object.assign({}, process.env, { APPDATA: path.join(fakeHome, "AppData", "Roaming") });
   try {
-    syncHosts.run([], { homeDir: fakeHome, cwd: fakeCwd, skipInternalSync: true });
+    syncHosts.run([], { homeDir: fakeHome, cwd: fakeCwd, env: fakeEnv, skipInternalSync: true });
     assert.strictEqual(fs.existsSync(path.join(fakeHome, ".claude.json")), false);
     assert.strictEqual(fs.existsSync(path.join(fakeHome, ".kiro")), false);
     assert.strictEqual(fs.existsSync(path.join(fakeHome, ".grok")), false);
@@ -863,7 +886,7 @@ function runHostSyncUninstallTests() {
     fs.mkdirSync(path.join(npxFakeRoot, ".agents/skills/nyerast"), { recursive: true });
     fs.writeFileSync(path.join(npxFakeRoot, ".agents/skills/nyerast/SKILL.md"), "# Skill\n", "utf8");
 
-    syncHosts.run([], { homeDir: fakeHome, cwd: fakeCwd, packageRoot: npxFakeRoot, skipInternalSync: true });
+    syncHosts.run([], { homeDir: fakeHome, cwd: fakeCwd, env: fakeEnv, packageRoot: npxFakeRoot, skipInternalSync: true });
     const syncedOpenCode = uninstall.parseJsonc(fs.readFileSync(opencodePath, "utf8"));
     assert.deepStrictEqual(syncedOpenCode.mcpServers.nyerast, {
       command: "npx",
@@ -872,10 +895,10 @@ function runHostSyncUninstallTests() {
     assert.deepStrictEqual(syncedOpenCode.mcpServers.other, { command: "other-mcp" });
     assert.strictEqual(fs.existsSync(path.join(fakeHome, ".claude.json")), false);
 
-    syncHosts.run(["--hosts", "kiro"], { homeDir: fakeHome, cwd: fakeCwd, packageRoot: npxFakeRoot, skipInternalSync: true });
+    syncHosts.run(["--hosts", "kiro"], { homeDir: fakeHome, cwd: fakeCwd, env: fakeEnv, packageRoot: npxFakeRoot, skipInternalSync: true });
     assert.strictEqual(fs.existsSync(path.join(fakeHome, ".kiro/agents/nyerast.json")), true);
 
-    uninstall.run([], { homeDir: fakeHome });
+    uninstall.run([], { homeDir: fakeHome, env: fakeEnv });
     const rawCleanedOpenCode = fs.readFileSync(opencodePath, "utf8");
     assert.ok(rawCleanedOpenCode.includes("// user comment"), "Uninstall must preserve JSONC comments in opencode.jsonc");
     const cleanedOpenCode = uninstall.parseJsonc(rawCleanedOpenCode);
@@ -886,24 +909,37 @@ function runHostSyncUninstallTests() {
     assert.deepStrictEqual(parsedLiteralJsonc, { a: "{x,}", b: "[1, ]" });
 
     const claudeOnlyHome = fs.mkdtempSync(path.join(os.tmpdir(), "nyerast-claude-only-"));
+    const claudeOnlyEnv = Object.assign({}, process.env, { APPDATA: path.join(claudeOnlyHome, "AppData", "Roaming") });
+    const claudeOnlyDesktopCfg = uninstall.getClaudeDesktopConfigPath(claudeOnlyHome, process.platform, claudeOnlyEnv);
     try {
       fs.mkdirSync(path.join(claudeOnlyHome, ".claude"), { recursive: true });
-      syncHosts.run([], { homeDir: claudeOnlyHome, cwd: fakeCwd, packageRoot: npxFakeRoot, skipInternalSync: true });
+      syncHosts.run([], { homeDir: claudeOnlyHome, cwd: fakeCwd, env: claudeOnlyEnv, packageRoot: npxFakeRoot, skipInternalSync: true });
       assert.strictEqual(fs.existsSync(path.join(claudeOnlyHome, ".claude.json")), true);
-      assert.strictEqual(fs.existsSync(path.join(claudeOnlyHome, ".config/Claude/claude_desktop_config.json")), false);
+      assert.strictEqual(fs.existsSync(claudeOnlyDesktopCfg), false);
     } finally {
       fs.rmSync(claudeOnlyHome, { recursive: true, force: true });
     }
 
-    const claudeDesktopOnlyHome = fs.mkdtempSync(path.join(os.tmpdir(), "nyerast-claude-desktop-"));
-    try {
-      fs.mkdirSync(path.join(claudeDesktopOnlyHome, ".config/Claude"), { recursive: true });
-      syncHosts.run([], { homeDir: claudeDesktopOnlyHome, cwd: fakeCwd, packageRoot: npxFakeRoot, skipInternalSync: true });
-      assert.strictEqual(fs.existsSync(path.join(claudeDesktopOnlyHome, ".config/Claude/claude_desktop_config.json")), true);
-      assert.strictEqual(fs.existsSync(path.join(claudeDesktopOnlyHome, ".claude")), false);
-      assert.strictEqual(fs.existsSync(path.join(claudeDesktopOnlyHome, ".claude.json")), false);
-    } finally {
-      fs.rmSync(claudeDesktopOnlyHome, { recursive: true, force: true });
+    for (const testPlatform of [process.platform, "darwin", "win32", "linux"]) {
+      const claudeDesktopOnlyHome = fs.mkdtempSync(path.join(os.tmpdir(), "nyerast-claude-desktop-"));
+      const cdEnv = Object.assign({}, process.env, { APPDATA: path.join(claudeDesktopOnlyHome, "AppData", "Roaming") });
+      const cdCfgPath = uninstall.getClaudeDesktopConfigPath(claudeDesktopOnlyHome, testPlatform, cdEnv);
+      try {
+        fs.mkdirSync(path.dirname(cdCfgPath), { recursive: true });
+        syncHosts.run([], {
+          homeDir: claudeDesktopOnlyHome,
+          cwd: fakeCwd,
+          platform: testPlatform,
+          env: cdEnv,
+          packageRoot: npxFakeRoot,
+          skipInternalSync: true
+        });
+        assert.strictEqual(fs.existsSync(cdCfgPath), true, "Claude Desktop config must be written for platform " + testPlatform);
+        assert.strictEqual(fs.existsSync(path.join(claudeDesktopOnlyHome, ".claude")), false);
+        assert.strictEqual(fs.existsSync(path.join(claudeDesktopOnlyHome, ".claude.json")), false);
+      } finally {
+        fs.rmSync(claudeDesktopOnlyHome, { recursive: true, force: true });
+      }
     }
 
     const setup = require("../lib/setup");

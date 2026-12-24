@@ -142,10 +142,40 @@ Write-Host ""
 Write-Host "[3/3] Refreshing session Environment PATH..." -ForegroundColor Yellow
 $machinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
 $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-$env:Path = "$localBin;$machinePath;$userPath"
+$fallbackDirs = @(
+    $localBin,
+    (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links"),
+    (Join-Path $env:LOCALAPPDATA "Pandoc"),
+    (Join-Path $env:ProgramFiles "Pandoc")
+) | Where-Object { $_ -and (Test-Path $_) }
+$env:Path = (($fallbackDirs -join ";") + ";$machinePath;$userPath;$env:Path")
 
-$finalTypst = (Get-Command "typst" -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $localBin "typst.exe"))
-$finalPandoc = (Get-Command "pandoc" -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $localBin "pandoc.exe"))
+$typstCmd = Get-Command "typst" -ErrorAction SilentlyContinue
+$pandocCmd = Get-Command "pandoc" -ErrorAction SilentlyContinue
+$magickCmd = Get-Command "magick" -ErrorAction SilentlyContinue
+
+$finalTypst = ($null -ne $typstCmd) -or (Test-Path (Join-Path $localBin "typst.exe"))
+$finalPandoc = ($null -ne $pandocCmd) -or (Test-Path (Join-Path $localBin "pandoc.exe"))
+
+if ($env:GITHUB_PATH) {
+    $dirsToExport = @()
+    foreach ($candidateDir in @($localBin)) {
+        if ($candidateDir -and (Test-Path $candidateDir) -and ($dirsToExport -notcontains $candidateDir)) {
+            $dirsToExport += $candidateDir
+        }
+    }
+    foreach ($resolvedCmd in @($typstCmd, $pandocCmd, $magickCmd)) {
+        if ($resolvedCmd -and $resolvedCmd.Source) {
+            $cmdDir = Split-Path -Parent $resolvedCmd.Source
+            if ($cmdDir -and (Test-Path $cmdDir) -and ($dirsToExport -notcontains $cmdDir)) {
+                $dirsToExport += $cmdDir
+            }
+        }
+    }
+    foreach ($dirPath in $dirsToExport) {
+        Add-Content -Path $env:GITHUB_PATH -Value $dirPath
+    }
+}
 
 if (-not $finalTypst -or -not $finalPandoc) {
     Write-Host ""
