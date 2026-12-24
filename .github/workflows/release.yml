@@ -22,6 +22,7 @@ jobs:
       - name: Validate CLI, Python, Node engine, and MCP
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           node bin/nyerast.js preset validate
           if ($LASTEXITCODE -ne 0) { throw "Preset validation failed: $LASTEXITCODE" }
           node tests/test_engine.js
@@ -33,6 +34,7 @@ jobs:
       - name: Smoke-test native PDF and DOCX build
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           $project = Join-Path $env:TEMP ("nyerast-release-" + [guid]::NewGuid())
           node bin/nyerast.js init $project --preset thesis
           if ($LASTEXITCODE -ne 0) { throw "Initialization failed: $LASTEXITCODE" }
@@ -90,10 +92,17 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
 
+      - name: Setup Node.js for tests and npm
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
       - name: Install System Dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y imagemagick poppler-utils xz-utils unzip python3 lua5.4 nodejs
+          sudo apt-get install -y imagemagick poppler-utils xz-utils unzip python3 lua5.4
           wget -q "https://github.com/jgm/pandoc/releases/download/3.7.0.2/pandoc-3.7.0.2-1-amd64.deb" -O /tmp/pandoc.deb
           sudo dpkg -i /tmp/pandoc.deb
           wget -q "https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz" -O /tmp/typst.tar.xz
@@ -122,13 +131,6 @@ jobs:
           node bin/nyerast.js build examples/03-Jurnal-UAJY-IEEE
           cp examples/03-Jurnal-UAJY-IEEE/Document.pdf "release-assets/sample-jurnal-ieee-${TAG_NAME}.pdf"
 
-      - name: Setup Node.js for npm
-        uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
-          package-manager-cache: false
-
       - name: Ensure npm supports trusted publishing
         run: npm install --global npm@latest
 
@@ -150,7 +152,8 @@ jobs:
           TAG_NAME=${GITHUB_REF#refs/tags/}
           CLEAN_VER=${TAG_NAME#v}
           NOTES=$(awk -v ver="${CLEAN_VER}" '
-            $0 ~ "^## \\[" ver "\\]" { found=1; next }
+            BEGIN { ver_rx = ver; gsub(/\./, "\\.", ver_rx) }
+            $0 ~ "^## \\[" ver_rx "\\]" { found=1; next }
             found && ($0 ~ "^## \\[" || $0 ~ "^---$") { exit }
             found { print }
           ' CHANGELOG.md)

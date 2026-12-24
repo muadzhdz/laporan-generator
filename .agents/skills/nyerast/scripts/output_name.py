@@ -67,7 +67,7 @@ def resolve_output_name(target_dir):
         or any(ord(c) < 32 or ord(c) == 127 for c in stem)
         or any(ch in FORBIDDEN_CHARS for ch in stem)
         or ".." in stem
-        or stem.lower() in WINDOWS_RESERVED_NAMES
+        or stem.split(".")[0].lower() in WINDOWS_RESERVED_NAMES
     ):
         raise ValueError(
             "Invalid output_name in metadata.yml: stem must not be empty, reserved, start with '.' or '-', or end with '.'."

@@ -146,7 +146,14 @@ def _paragraph_style(para):
 
 
 def _paragraph_text(para):
-    return "".join(t.text or "" for t in para.iter(w("t")))
+    parts = []
+    for elem in para.iter():
+        if elem.tag == w("t"):
+            if elem.text:
+                parts.append(elem.text)
+        elif elem.tag in (w("br"), w("cr"), w("tab")):
+            parts.append(" ")
+    return " ".join("".join(parts).split())
 
 
 def is_front_matter_heading(t):
@@ -248,13 +255,16 @@ def sync_section_margins(doc):
     return _serialize_xml_or_fragment(root, is_frag, xml_decl, declared_ns)
 
 
-def _add_pgnum_node(sect, fmt, start):
-    if sect.find(w("pgNumType")) is not None:
-        return
-    pgnum = ET.Element(w("pgNumType"))
+def _set_pgnum_node(sect, fmt, start=None):
+    pgnum = sect.find(w("pgNumType"))
+    if pgnum is None:
+        pgnum = ET.Element(w("pgNumType"))
+        sect.append(pgnum)
     pgnum.set(w("fmt"), fmt)
-    pgnum.set(w("start"), str(start))
-    sect.append(pgnum)
+    if start is not None:
+        pgnum.set(w("start"), str(start))
+    elif w("start") in pgnum.attrib:
+        del pgnum.attrib[w("start")]
 
 
 BACK_MATTER_HEADINGS = (
@@ -312,8 +322,59 @@ def classify_document_headings(doc):
     return dict(zip(headings, kinds))
 
 
+def apply_explicit_margins_tree(root, margins):
+    top, right, bottom, left = margins
+    for sect in root.iter(w("sectPr")):
+        pgmar = sect.find(w("pgMar"))
+        if pgmar is None:
+            pgmar = ET.SubElement(sect, w("pgMar"))
+            pgmar.set(w("header"), "720")
+            pgmar.set(w("footer"), "720")
+            pgmar.set(w("gutter"), "0")
+        pgmar.set(w("top"), str(top))
+        pgmar.set(w("right"), str(right))
+        pgmar.set(w("bottom"), str(bottom))
+        pgmar.set(w("left"), str(left))
+
+
+def _dedupe_adjacent_empty_sectpr(root):
+    body = root if root.tag == w("body") else root.find(w("body"))
+    if body is None:
+        return 0
+    removed = 0
+    children = list(body)
+    prev_sect_idx = None
+    for idx, child in enumerate(children):
+        if child.tag == w("p"):
+            ppr = child.find(w("pPr"))
+            has_sect = ppr is not None and ppr.find(w("sectPr")) is not None
+            has_visible = bool(_paragraph_text(child)) or child.find(f".//{w('drawing')}") is not None
+            if has_sect and not has_visible:
+                if prev_sect_idx is not None:
+                    between = children[prev_sect_idx + 1 : idx]
+                    has_content_between = False
+                    for mid in between:
+                        if mid.tag in (w("bookmarkStart"), w("bookmarkEnd")):
+                            continue
+                        if mid.tag == w("p") and not _paragraph_text(mid) and mid.find(f".//{w('drawing')}") is None:
+                            continue
+                        has_content_between = True
+                        break
+                    if not has_content_between:
+                        body.remove(child)
+                        removed += 1
+                        continue
+                prev_sect_idx = idx
+            elif has_visible:
+                prev_sect_idx = None
+        elif child.tag not in (w("bookmarkStart"), w("bookmarkEnd")):
+            prev_sect_idx = None
+    return removed
+
+
 def process_tree(root):
     sync_section_margins_tree(root)
+    _dedupe_adjacent_empty_sectpr(root)
     paragraphs = list(root.iter(w("p")))
     sect_entries = []
     for idx, para in enumerate(paragraphs):
@@ -327,28 +388,51 @@ def process_tree(root):
     if not sect_entries:
         return 0
 
-    headings = []
+    heading_meta = []
     for idx, _ in sect_entries:
+        found_idx = -1
         found = ""
-        for nxt in paragraphs[idx + 1 :]:
+        for p_idx in range(idx + 1, len(paragraphs)):
+            nxt = paragraphs[p_idx]
             if _paragraph_style(nxt) == "Heading1":
+                found_idx = p_idx
                 found = _paragraph_text(nxt)
                 break
-        headings.append(found)
+        heading_meta.append((found_idx, found))
 
+    headings = [h for _, h in heading_meta]
     kinds = classify_headings_sequence(headings)
 
+    first_front_idx = None
+    for (h_idx, _), kind in zip(heading_meta, kinds):
+        if kind == "cover" and h_idx != -1:
+            first_front_idx = h_idx
+            break
+
     changed = 0
-    for (_, sect), kind in zip(sect_entries, kinds):
+    roman_started = False
+    for (_, sect), (h_idx, _), kind in zip(sect_entries, heading_meta, kinds):
         if kind == "cover":
-            for footer_ref in list(sect.findall(w("footerReference"))):
-                sect.remove(footer_ref)
-            changed += 1
+            if first_front_idx is not None and h_idx == first_front_idx:
+                for footer_ref in list(sect.findall(w("footerReference"))):
+                    sect.remove(footer_ref)
+                changed += 1
+            elif not roman_started:
+                _set_pgnum_node(sect, "lowerRoman", "1")
+                roman_started = True
+                changed += 1
+            else:
+                _set_pgnum_node(sect, "lowerRoman")
+                changed += 1
         elif kind == "roman":
-            _add_pgnum_node(sect, "lowerRoman", "1")
+            if not roman_started:
+                _set_pgnum_node(sect, "lowerRoman", "1")
+                roman_started = True
+            else:
+                _set_pgnum_node(sect, "lowerRoman")
             changed += 1
         elif kind == "decimal-start":
-            _add_pgnum_node(sect, "decimal", "1")
+            _set_pgnum_node(sect, "decimal", "1")
             changed += 1
     return changed
 
@@ -532,8 +616,23 @@ def fix_toc_styles(styles, tab_pos):
 
 
 def main():
-    src = sys.argv[1]
-    dst = sys.argv[2]
+    args = sys.argv[1:]
+    explicit_margins = None
+    pos = []
+    for a in args:
+        if a.startswith("--margins="):
+            raw = a.split("=", 1)[1]
+            parts = [int(p.strip()) for p in raw.split(",") if p.strip()]
+            if len(parts) != 4 or any(v < 0 for v in parts):
+                raise ValueError("--margins must be 4 non-negative integers: top,right,bottom,left")
+            explicit_margins = tuple(parts)
+        else:
+            pos.append(a)
+    if len(pos) < 2:
+        print("Usage: finalize-docx.py <input.docx> <output.docx> [--margins=top,right,bottom,left]", file=sys.stderr)
+        sys.exit(1)
+    src = pos[0]
+    dst = pos[1]
 
     with zipfile.ZipFile(src, "r") as zin:
         names = zin.namelist()
@@ -541,10 +640,12 @@ def main():
 
     doc_text = items["word/document.xml"].decode("utf-8")
     root, is_frag, xml_decl, declared_ns = _parse_xml_or_fragment(doc_text)
+    if explicit_margins is not None:
+        apply_explicit_margins_tree(root, explicit_margins)
     tab_pos = get_tab_pos_tree(root)
+    changed = process_tree(root)
     fix_toc_title_tree(root)
     sync_toc_tab_leaders_tree(root, tab_pos)
-    changed = process_tree(root)
     items["word/document.xml"] = _serialize_xml_or_fragment(
         root, is_frag, xml_decl, declared_ns
     ).encode("utf-8")

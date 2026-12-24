@@ -44,7 +44,7 @@ Prefer native MCP tools whenever available; fall back to the identical `nyerast`
 Before creating files, confirm three compact checkpoints with the user:
 
 ### Step A — Genre, Language & Workspace Grounding
-Ask what manuscript they are producing and confirm document language (`lang: "en"` default; `lang: "id"` auto-inherited by Indonesian university/journal presets):
+Ask what manuscript they are producing, confirm document language (`lang: "en"` default; `lang: "id"` auto-inherited by Indonesian university/journal presets), and optionally ask if the author has a short writing sample (1–3 paragraphs) to calibrate voice:
 1. **Thesis / Dissertation** (`doc_type: "thesis"`, 40–120+ pages)
 2. **Journal / Conference Paper — IMRaD** (`doc_type: "journal"`, IEEE or APA 7th, 6–15 pages)
 3. **Engineering / Capstone / Lab Report** (`doc_type: "thesis"`, 20–60 pages)
@@ -92,7 +92,7 @@ Merely swapping banned words produces flat, sterile prose that still reads machi
 - **Claims, numbers & causal boundaries**: Keep all citations (`[@key]`), names, dates, units, counts, rankings, ties, comparisons, limits, and time frames intact. Preserve the distinction between cause and correlation, plan and promise, attempt and measured result.
 - **Author conclusions**: Preserve the author's conclusion and epistemic certainty verbatim during a style pass; save methodological objections for review notes.
 - **Code, math & YAML**: Never alter fenced code blocks, inline code, commands, file paths, LaTeX math, or YAML metadata during prose editing.
-- **Writing samples are style-only**: If the user shares a sample paragraph to calibrate voice, learn its rhythm and register only; never import events or facts from the sample into the manuscript.
+- **Writing samples are style-only (and override pattern rules)**: If the user shares a writing sample to calibrate voice, identify its rhythm, vocabulary, capitalization, and punctuation privately first. Apply those choices to the draft — **those choices override the 28 style patterns where they conflict** — never import events or facts from the sample, and verify the rewrite makes sense to a reader who never saw the sample.
 
 ### 5.2 Complete 28-Pattern Catalog (All 26 `blader/humanizer` Patterns + 2 `WP:AISIGNS` Extensions)
 
@@ -154,7 +154,7 @@ Execute these four passes on every chapter before calling `nyerast_build`:
 2. **Pass 2 — Complete 28-Pattern Self-Audit (Adversarial Self-Critique)**: Read the complete chapter aloud from start to finish and write down every remaining span that triggers Categories A–F, Extensions 27–28, flat sentence rhythm, or ungrounded generalizations.
 3. **Pass 3 — Surgical Rewrite & Academic Soul**: Rewrite **only** the flagged spans while injecting genuine sentence burstiness and concrete anchoring. Compare the rewritten chapter against the original to verify 100% preservation of direct quotes, numbers, units, equations, citations, and the author's conclusion.
 4. **Pass 4 — Deterministic Linter & Verification Gate**: Run `nyerast_audit({ strict: true })` (`nyerast audit --strict --json`):
-   - `scripts/audit-forensics.py` measures heuristic writing patterns (`pattern_score`, sentence-length variance `cv`, lexical diversity `mattr`, clichés, em-dash density, formulaic starters, and 7 structural tell families: `copula_avoidance`, `negative_parallelism`, `shallow_participial`, `false_ranges`, `promotional_buzzwords`, `bold_bullet_spam`, `over_signposting`) against the `--strict` threshold of `15`.
+   - `scripts/audit-forensics.py` measures heuristic writing patterns (`pattern_score`, sentence-length variance `cv`, lexical diversity `mattr`, clichés, em-dash density, formulaic starters, and 11 structural tell families: `copula_avoidance`, `negative_parallelism`, `shallow_participial`, `false_ranges`, `promotional_buzzwords`, `bold_bullet_spam`, `over_signposting`, `chatbot_residue`, `knowledge_disclaimers`, `borrowed_authority`, `decorative_emojis`) against the `--strict` threshold of `15`.
    - **Honest Framing**: `audit-forensics.py` is a deterministic heuristic writing-pattern linter — **not an AI detector** and never proof of authorship. Never degrade scientific accuracy to chase a lower score.
 
 ### 5.4 Academic Soul (Anti-Sterility) Rubric

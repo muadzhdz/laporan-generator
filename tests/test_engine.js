@@ -1064,17 +1064,219 @@ async function runTests() {
       fs.rmSync(stageTmp, { recursive: true, force: true });
     }
 
+    const trySymlink = (target, linkPath) => {
+      try {
+        fs.symlinkSync(target, linkPath);
+        return true;
+      } catch (err) {
+        if (err && ["EPERM", "EACCES", "ENOSYS"].includes(err.code)) {
+          return false;
+        }
+        throw err;
+      }
+    };
+
     const symDir = path.join(tmpRoot, "symlink-workspace");
     initMod.initProject({ targetDir: symDir, preset: "standard", silent: true });
     const outsideSecret = path.join(tmpRoot, "outside-secret.md");
     fs.writeFileSync(outsideSecret, "# SECRET\n", "utf8");
-    fs.symlinkSync(outsideSecret, path.join(symDir, "chapters", "chapter9-sym.md"));
-    const symStageTmp = fs.mkdtempSync(path.join(tmpRoot, "symstage-"));
-    try {
-      assert.throws(() => buildMod.prepareWorkspace(symDir, symStageTmp, "pdf"), /symbolic link/i);
-    } finally {
-      fs.rmSync(symStageTmp, { recursive: true, force: true });
+    if (trySymlink(outsideSecret, path.join(symDir, "chapters", "chapter9-sym.md"))) {
+      const symStageTmp = fs.mkdtempSync(path.join(tmpRoot, "symstage-"));
+      try {
+        assert.throws(() => buildMod.prepareWorkspace(symDir, symStageTmp, "pdf"), /symbolic link/i);
+      } finally {
+        fs.rmSync(symStageTmp, { recursive: true, force: true });
+      }
     }
+
+    const symChDir = path.join(tmpRoot, "symlink-chapters-ws");
+    const outsideChDir = path.join(tmpRoot, "outside-chapters");
+    fs.mkdirSync(symChDir, { recursive: true });
+    fs.mkdirSync(outsideChDir, { recursive: true });
+    fs.writeFileSync(path.join(symChDir, "metadata.yml"), 'title: "Sym"\n', "utf8");
+    fs.writeFileSync(path.join(outsideChDir, "chapter1.md"), "# Secret\n", "utf8");
+    if (trySymlink(outsideChDir, path.join(symChDir, "chapters"))) {
+      const symChStage = fs.mkdtempSync(path.join(tmpRoot, "symchstage-"));
+      try {
+        assert.throws(() => buildMod.prepareWorkspace(symChDir, symChStage, "pdf"), /symbolic link/i);
+      } finally {
+        fs.rmSync(symChStage, { recursive: true, force: true });
+      }
+    }
+
+    const overlayDir = path.join(tmpRoot, "preset-overlay-ws");
+    initMod.initProject({ targetDir: overlayDir, preset: "standard", silent: true });
+    fs.mkdirSync(path.join(overlayDir, "presets"), { recursive: true });
+    fs.writeFileSync(path.join(overlayDir, "presets", "my-custom.yml"), 'preset_id: "my-custom"\nname: "Custom"\n', "utf8");
+    const overlayStage = fs.mkdtempSync(path.join(tmpRoot, "overlaystage-"));
+    try {
+      buildMod.prepareWorkspace(overlayDir, overlayStage, "pdf");
+      assert.strictEqual(fs.existsSync(path.join(overlayStage, "presets", "my-custom.yml")), true, "Local preset must be staged");
+      assert.strictEqual(fs.existsSync(path.join(overlayStage, "presets", "standard.yml")), true, "Bundled presets must survive local presets/ overlay");
+      assert.strictEqual(fs.existsSync(path.join(overlayStage, "presets", "thesis.yml")), true, "All bundled presets must remain available");
+    } finally {
+      fs.rmSync(overlayStage, { recursive: true, force: true });
+    }
+
+    assert.throws(() => buildMod.sanitizeOutputName("CON.backup"), /Invalid output_name/i);
+    assert.throws(() => buildMod.sanitizeOutputName("NUL.foo"), /Invalid output_name/i);
+    assert.throws(() => buildMod.sanitizeOutputName("com1.v2"), /Invalid output_name/i);
+
+    const helpHome = path.join(tmpRoot, "help-safety-home");
+    const helpSkillDir = path.join(helpHome, ".gemini/config/skills/nyerast");
+    fs.mkdirSync(helpSkillDir, { recursive: true });
+    fs.writeFileSync(path.join(helpSkillDir, "SKILL.md"), "keep me", "utf8");
+    assert.strictEqual(uninstallMod.run(["--help"], { homeDir: helpHome }).exitCode, 0);
+    assert.strictEqual(fs.existsSync(path.join(helpSkillDir, "SKILL.md")), true, "uninstall --help must not delete skills");
+    assert.strictEqual(uninstallMod.run(["--bogus"], { homeDir: helpHome }).exitCode, 1);
+    assert.strictEqual(fs.existsSync(path.join(helpSkillDir, "SKILL.md")), true, "uninstall --bogus must not delete skills");
+    const helpInitDir = path.join(tmpRoot, "help-init-empty");
+    fs.mkdirSync(helpInitDir, { recursive: true });
+    assert.strictEqual(runCli(["init", "--help"], helpInitDir).status, 0);
+    assert.deepStrictEqual(fs.readdirSync(helpInitDir), [], "init --help must not scaffold files");
+    assert.strictEqual(runCli(["init", "--preset"], helpInitDir).status, 1);
+    assert.strictEqual(runCli(["init", "--preset", "--title", "Foo"], helpInitDir).status, 1);
+    assert.strictEqual(runCli(["init", "eq-init", "--preset=itb-ta"], helpInitDir).status, 0);
+    assert.ok(fs.readFileSync(path.join(helpInitDir, "eq-init", "metadata.yml"), "utf8").includes('preset: "itb-ta"'));
+    assert.strictEqual(syncHosts.run(["--help"], { homeDir: helpHome }).exitCode, 0);
+    assert.strictEqual(syncHosts.run(["--hosts", "not-a-host"], { homeDir: helpHome }).exitCode, 1);
+    assert.strictEqual(runCli(["setup", "--help"], helpInitDir).status, 0);
+    assert.strictEqual(runCli(["setup", "--unknown"], helpInitDir).status, 1);
+
+    assert.ok(uninstallMod.getClaudeDesktopConfigPath("/Users/a", "darwin").includes("Library/Application Support/Claude"));
+    assert.ok(uninstallMod.getClaudeDesktopConfigPath("C:\\Users\\a", "win32", { APPDATA: "C:\\AppData" }).includes("AppData"));
+    assert.ok(uninstallMod.getClaudeDesktopConfigPath("/home/a", "linux").includes(".config/Claude"));
+
+    const trickyJsonc = [
+      "{",
+      '  // "mcpServers": { fake }',
+      '  "mcpServers": {',
+      '    "other": {',
+      '      "env": {',
+      '        "nyerast": { "keep": true }',
+      "      }",
+      "    },",
+      '    "nyerast": { "command": "npx" } /* trailing comment */,',
+      "  }",
+      "}"
+    ].join("\n");
+    const cleanedTricky = uninstallMod.removeJsoncNestedKeys(trickyJsonc, "mcpServers", ["nyerast"]);
+    assert.strictEqual(cleanedTricky.removed, true);
+    const parsedTricky = uninstallMod.parseJsonc(cleanedTricky.text);
+    assert.strictEqual(parsedTricky.mcpServers.nyerast, undefined);
+    assert.deepStrictEqual(parsedTricky.mcpServers.other.env.nyerast, { keep: true });
+
+    const trickyToml = [
+      '[mcp_servers."nyerast"]',
+      'command = "old"',
+      "args = [",
+      '  ["nested"]',
+      "]",
+      'extra = "old"',
+      "",
+      "[mcp_servers.other]",
+      'command = "keep"'
+    ].join("\n");
+    const updatedTrickyToml = syncHosts.upsertCodexTomlMcpServer(trickyToml, "nyerast", { command: "npx", args: ["-y", "nyerast", "mcp"] });
+    assert.strictEqual(updatedTrickyToml.includes('extra = "old"'), false, "Quoted TOML table replacement must consume past multi-line arrays");
+    assert.ok(updatedTrickyToml.includes("[mcp_servers.other]"));
+    assert.strictEqual((updatedTrickyToml.match(/\[mcp_servers\./g) || []).length, 2);
+    const removedTrickyToml = uninstallMod.removeCodexTomlMcpServers(trickyToml, ["nyerast"]);
+    assert.strictEqual(removedTrickyToml.removed, true);
+    assert.strictEqual(removedTrickyToml.text.includes('extra = "old"'), false);
+    assert.ok(removedTrickyToml.text.includes("[mcp_servers.other]"));
+
+    const fourQuoteToml = '[mcp_servers.nyerast]\ncommand = "npx"\nargs = ["""hello "world""""]\n\n[mcp_servers.other]\ncommand = "keep-me"\n';
+    const cleanedFourQuote = uninstallMod.removeCodexTomlMcpServers(fourQuoteToml, ["nyerast"]);
+    assert.strictEqual(cleanedFourQuote.removed, true);
+    assert.ok(cleanedFourQuote.text.includes("[mcp_servers.other]"), "4-quote TOML multi-line string must not wipe following tables");
+    assert.ok(cleanedFourQuote.text.includes('command = "keep-me"'));
+
+    const commentAfterPrimJsonc = '{"mcpServers": {"other": true/* comment }, */, "nyerast": {"command": "npx"}}}';
+    const cleanedPrimJsonc = uninstallMod.removeJsoncNestedKeys(commentAfterPrimJsonc, "mcpServers", ["nyerast"]);
+    assert.strictEqual(cleanedPrimJsonc.removed, true);
+    const parsedPrimJsonc = uninstallMod.parseJsonc(cleanedPrimJsonc.text);
+    assert.strictEqual(parsedPrimJsonc.mcpServers.nyerast, undefined);
+    assert.strictEqual(parsedPrimJsonc.mcpServers.other, true);
+
+    assert.strictEqual(uninstallMod.run(["help"], { homeDir: helpHome }).exitCode, 0);
+    assert.strictEqual(fs.existsSync(path.join(helpSkillDir, "SKILL.md")), true, "uninstall help must not delete skills");
+    assert.strictEqual(uninstallMod.run(["extra"], { homeDir: helpHome }).exitCode, 1);
+    assert.strictEqual(fs.existsSync(path.join(helpSkillDir, "SKILL.md")), true, "uninstall extra positional must not delete skills");
+    assert.strictEqual(presetMod.runPreset(["--help"], { silent: true }).exitCode, 0);
+    assert.strictEqual(presetMod.runPreset(["validate", "--all"], { silent: true }).exitCode, 0);
+    assert.throws(() => watchMod.runWatch(["/definitely-missing-nyerast-dir-xyz"], { registerSignals: false }), /not found/i);
+
+    const chmodStage = fs.mkdtempSync(path.join(tmpRoot, "chmod-eperm-"));
+    const origChmodSync = fs.chmodSync;
+    try {
+      fs.chmodSync = () => {
+        const err = new Error("EPERM");
+        err.code = "EPERM";
+        throw err;
+      };
+      buildMod.prepareWorkspace(overlayDir, chmodStage, "pdf");
+      assert.strictEqual(fs.existsSync(path.join(chmodStage, "presets", "standard.yml")), true, "prepareWorkspace must still stage files when chmodSync throws EPERM");
+      assert.strictEqual(fs.existsSync(path.join(chmodStage, "locales", "doc", "en.yml")), true, "prepareWorkspace must still stage locales when chmodSync throws EPERM");
+    } finally {
+      fs.chmodSync = origChmodSync;
+      fs.rmSync(chmodStage, { recursive: true, force: true });
+    }
+
+    const roFallbackDir = path.join(tmpRoot, "ro-overlay-ws");
+    initMod.initProject({ targetDir: roFallbackDir, preset: "standard", silent: true });
+    const roPresetsDir = path.join(roFallbackDir, "presets");
+    fs.mkdirSync(roPresetsDir, { recursive: true });
+    const roStdFile = path.join(roPresetsDir, "standard.yml");
+    fs.writeFileSync(roStdFile, 'preset_id: "standard"\nname: "Local Writable Override"\n', "utf8");
+    const roStage = fs.mkdtempSync(path.join(tmpRoot, "rostage-"));
+    try {
+      fs.mkdirSync(path.join(roStage, "presets"), { recursive: true });
+      const existingRoFile = path.join(roStage, "presets", "standard.yml");
+      fs.writeFileSync(existingRoFile, 'preset_id: "standard"\nname: "ReadOnly"\n', "utf8");
+      try {
+        fs.chmodSync(existingRoFile, 0o444);
+      } catch (_) {}
+      buildMod.prepareWorkspace(roFallbackDir, roStage, "pdf");
+      assert.ok(fs.readFileSync(path.join(roStage, "presets", "standard.yml"), "utf8").includes("Local Writable Override"));
+    } finally {
+      try {
+        fs.chmodSync(path.join(roStage, "presets", "standard.yml"), 0o644);
+      } catch (_) {}
+      fs.rmSync(roStage, { recursive: true, force: true });
+    }
+
+    const explicitCleanTarget = path.join(tmpRoot, "explicit-clean-target");
+    fs.mkdirSync(explicitCleanTarget, { recursive: true });
+    const tplSentinel = path.join(buildMod.PACKAGE_ROOT, "templates/default/Document.html");
+    const hadSentinel = fs.existsSync(tplSentinel);
+    if (!hadSentinel) fs.writeFileSync(tplSentinel, "sentinel", "utf8");
+    try {
+      cleanMod.runClean({ cwd: buildMod.PACKAGE_ROOT, targetArg: explicitCleanTarget, silent: true });
+      assert.strictEqual(fs.existsSync(tplSentinel), true, "clean with explicit targetArg must not touch templates/default");
+    } finally {
+      if (!hadSentinel && fs.existsSync(tplSentinel)) fs.rmSync(tplSentinel, { force: true });
+    }
+
+    const asyncRuns = [];
+    const asyncErrors = [];
+    const asyncScheduler = watchMod.createWatchScheduler({
+      debounceMs: 10,
+      onError: (err) => asyncErrors.push(err.message),
+      buildFn: async (name) => {
+        asyncRuns.push("start:" + name);
+        await new Promise((r) => setTimeout(r, 40));
+        asyncRuns.push("end:" + name);
+        if (name === "fail.md") throw new Error("boom");
+      }
+    });
+    asyncScheduler.trigger("a.md");
+    await new Promise((r) => setTimeout(r, 20));
+    asyncScheduler.trigger("fail.md");
+    await new Promise((r) => setTimeout(r, 120));
+    asyncScheduler.dispose();
+    assert.deepStrictEqual(asyncRuns, ["start:a.md", "end:a.md", "start:fail.md", "end:fail.md"]);
+    assert.deepStrictEqual(asyncErrors, ["boom"]);
 
     const codexHome = path.join(tmpRoot, "codex-home");
     const codexDir = path.join(codexHome, ".codex");
@@ -1099,7 +1301,7 @@ async function runTests() {
     const realOutside = path.join(tmpRoot, "real-outside-dir");
     fs.mkdirSync(realOutside, { recursive: true });
     fs.writeFileSync(path.join(realOutside, "precious.txt"), "keep", "utf8");
-    fs.symlinkSync(realOutside, path.join(codexDir, "skills/laporan"));
+    trySymlink(realOutside, path.join(codexDir, "skills/laporan"));
 
     fs.mkdirSync(path.join(codexHome, ".gemini/config"), { recursive: true });
     const corruptMcp = path.join(codexHome, ".gemini/config/mcp_config.json");

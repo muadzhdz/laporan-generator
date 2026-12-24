@@ -8,6 +8,13 @@ import os
 import re
 import sys
 
+if sys.platform == "win32":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 CLICHE_PATTERNS_ID = [
     r"\bkrusial\b",
     r"\bkomprehensif\b",
@@ -88,11 +95,40 @@ STRUCTURAL_TELL_PATTERNS = {
         r"\b(?:it\s+is\s+worth\s+noting(?:\s+that)?|it\s+should\s+be\s+noted(?:\s+that)?|in\s+conclusion\s*,?\s*it\s+can\s+be\s+stated|as\s+mentioned\s+previously\s*,?\s*it\s+is\s+important|let\s+us\s+delve\s+into|here\s+is\s+what\s+you\s+need\s+to\s+know|that\s+is\s+the\s+real\s+win|let\s+that\s+sink\s+in)\b",
         r"\b(?:perlu\s+dicatat\s+bahwa|penting\s+untuk\s+dicatat\s+bahwa|sebagai\s+penutup\s*,?\s*dapat\s+disimpulkan|dapat\s+dikatakan\s+bahwa\s+secara\s+keseluruhan|hal\s+ini\s+menjadi\s+kemenangan\s+nyata)\b",
     ],
+    "chatbot_residue": [
+        r"\bgreat\s+question!",
+        r"\byou(?:'re|\s+are)\s+absolutely\s+right\b",
+        r"\bhere\s+is\s+the\s+(?:revised|updated|requested)\b",
+        r"\bi\s+hope\s+this\s+helps\b",
+        r"\blet\s+me\s+know\s+if\s+you(?:'d|\s+would)\s+like\b",
+        r"\bcertainly!",
+        r"\bberikut\s+(?:adalah\s+)?(?:revisi|hasil\s+revisi)\b|\bberikut\s+(?:adalah\s+)?draft\s+(?:yang\s+diminta|revisi)\b",
+        r"\bsemoga\s+(?:ini\s+)?membantu\b",
+    ],
+    "knowledge_disclaimers": [
+        r"\bas\s+an\s+ai(?:\s+language\s+model)?\b",
+        r"\bmy\s+knowledge\s+cutoff\b",
+        r"\binformation\s+is\s+not\s+publicly\s+available\b",
+        r"\bsebagai\s+(?:sebuah\s+)?model\s+bahasa\b",
+    ],
+    "borrowed_authority": [
+        r"\bexperts\s+(?:widely\s+)?(?:say|agree|believe)\b",
+        r"\bresearchers\s+widely\s+agree\b",
+        r"\bbanyak\s+ahli\s+sepakat\b",
+        r"\bpara\s+pakar\s+sepakat\b",
+    ],
 }
 
 ABBREVIATIONS = (
     "dr.", "prof.", "ir.", "h.", "s.pd.", "m.pd.", "s.t.", "m.t.", "s.kom.", "m.kom.",
     "dll.", "dsb.", "dst.", "ttg.", "hal.", "no.", "vol.", "al.", "etc.", "e.g.", "i.e."
+)
+ABBR_END_RE = re.compile(
+    r"(?:^|[\s(])(?:" + "|".join(re.escape(a) for a in ABBREVIATIONS) + r")$",
+    re.IGNORECASE,
+)
+DECORATIVE_EMOJI_RE = re.compile(
+    r"[\U0001F300-\U0001FAFF\u2600-\u263F\u2648-\u2653\u26A0-\u26FA\u2700-\u270F\u2728\u274C\u2753-\u2757\u2764]"
 )
 
 
@@ -153,7 +189,7 @@ def split_into_sentences(text):
         else:
             buffer = part
         lower = buffer.lower()
-        if any(lower.endswith(abbr) for abbr in ABBREVIATIONS):
+        if ABBR_END_RE.search(lower):
             continue
         if len(buffer) > 1:
             sentences.append(buffer)
@@ -183,6 +219,11 @@ def detect_structural_tells(raw_text, cleaned_text):
             total += len(re.findall(pat, text_lower))
         counts[category] = total
     counts["bold_bullet_spam"] = count_bold_bullet_spam(raw_text)
+    prose_only = strip_frontmatter_and_fences(raw_text)
+    prose_only = re.sub(r"<!--[\s\S]*?-->", " ", prose_only)
+    prose_only = re.sub(r"`[^`]+`", " ", prose_only)
+    prose_only = re.sub(r"^\|.*?\|$", " ", prose_only, flags=re.MULTILINE)
+    counts["decorative_emojis"] = len(DECORATIVE_EMOJI_RE.findall(prose_only))
     return counts
 
 

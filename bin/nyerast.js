@@ -112,17 +112,23 @@ switch (command) {
     require("../lib/mcp").start();
     break;
   case "uninstall":
-  case "clean-skills":
-    require("../lib/uninstall").run(args.slice(1));
+  case "clean-skills": {
+    const res = require("../lib/uninstall").run(args.slice(1));
+    if (res && Number.isInteger(res.exitCode)) process.exit(res.exitCode);
     break;
+  }
   case "sync-hosts":
-  case "sync-skills":
-    require("../lib/sync-hosts").run(args.slice(1));
+  case "sync-skills": {
+    const res = require("../lib/sync-hosts").run(args.slice(1));
+    if (res && Number.isInteger(res.exitCode)) process.exit(res.exitCode);
     break;
+  }
   case "setup":
-  case "install-deps":
-    require("../lib/setup").run(args.slice(1));
+  case "install-deps": {
+    const res = require("../lib/setup").run(args.slice(1));
+    if (res && Number.isInteger(res.exitCode)) process.exit(res.exitCode);
     break;
+  }
   case "init":
     process.exit(require("../lib/init").run(args.slice(1)));
     break;
@@ -236,7 +242,8 @@ switch (command) {
       console.log("Running packaged smoke checks (preset validate + doctor)...");
       const presetRes = runPreset(["validate"]);
       if (presetRes.exitCode !== 0) process.exit(presetRes.exitCode);
-      runPythonScript("report-doctor.py", [], "Doctor");
+      const bundledTpl = path.join(__dirname, "../templates/default");
+      runPythonScript("report-doctor.py", fs.existsSync(bundledTpl) ? [bundledTpl] : [], "Doctor");
       break;
     }
     const engineProc = spawnSync(process.execPath, [engineTestPath], { stdio: "inherit" });

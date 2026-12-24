@@ -4,17 +4,23 @@
 
 ---
 
-## 1. One-Time npm Trusted Publisher Setup
+## 1. One-Time Brand-New Package Bootstrap & npm Trusted Publisher Setup
 
-1. Sign in to the npm account that owns the **`nyerast`** package.
-2. Open the package page → **Settings** → **Trusted Publisher**.
-3. Select **GitHub Actions** and configure:
+npm only allows configuring a Trusted Publisher on an **existing** package page. If `nyerast` has never been published to npm yet, run a one-time bootstrap first:
+
+1. Temporarily set `"version"` in `package.json` to a bootstrap prerelease (for example `"0.1.0-alpha.0"`), then claim the package namespace from your local terminal:
+   ```sh
+   npm login
+   npm publish --access public --tag next
+   ```
+   *(Restore `"version": "0.1.0"` in `package.json` immediately after and do **not** commit the temporary bootstrap version.)*
+2. Sign in to [npmjs.com](https://www.npmjs.com/) with the account that owns **`nyerast`**.
+3. Open `https://www.npmjs.com/package/nyerast/access` → **Settings** → **Trusted Publisher** → **Add GitHub Actions** and configure (exact case-sensitive match):
    - **Organization or user**: `muadzhdz`
    - **Repository**: `nyerast`
    - **Workflow filename**: `release.yml`
    - **Environment**: *(leave blank)*
-4. Enable direct publishing (`npm publish`) for this trusted publisher.
-5. Complete the initial publish within the npm trusted-publisher activation window.
+4. Save the Trusted Publisher configuration. Once saved, pushing `git tag v0.1.0` publishes the official `0.1.0` release automatically via GitHub Actions with OIDC provenance attestations.
 
 Trusted Publishing authenticates via GitHub Actions OIDC (`id-token: write`), requires no static `NPM_TOKEN`, and automatically emits npm provenance attestations. See the [npm Trusted Publishers documentation](https://docs.npmjs.com/trusted-publishers/) for current policy details.
 

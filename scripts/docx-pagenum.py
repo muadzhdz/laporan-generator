@@ -16,6 +16,7 @@ Usage:
   python3 scripts/docx-pagenum.py input.docx output.docx
 """
 
+import html
 import os
 import pathlib
 import re
@@ -76,31 +77,37 @@ def first_decimal_page(pages, start):
     return None
 
 
-def find_page(pages, needle, start, end):
+def find_page(pages, needle, start, end, exclude_pages=None):
+    excluded = set(exclude_pages or ())
+    needle_upper = needle.upper()
     for p in range(start, end + 1):
+        if p in excluded:
+            continue
         lines = pages.get(p, [])
-        if any(l == needle for l in lines):
+        if any(l.upper() == needle_upper for l in lines):
             return p
     for p in range(start, end + 1):
+        if p in excluded:
+            continue
         text = "\n".join(pages.get(p, []))
-        if needle in text:
+        if needle_upper in text.upper():
             return p
     return None
 
 
 def parse_entries(doc):
     entries = []
-    par_pat = re.compile(r"<w:p>(?:(?!</w:p>).)*?</w:p>", re.S)
+    par_pat = re.compile(r"<w:p(?:\s[^>]*)?>(?:(?!</w:p>).)*?</w:p>", re.S)
     for pm in par_pat.finditer(doc):
         p = pm.group(0)
-        m = re.search(
-            r'<w:hyperlink w:anchor="([^"]+)"[^>]*>.*?<w:t[^>]*>([^<]*)</w:t>', p, re.S
-        )
+        hl = re.search(r'<w:hyperlink\s+w:anchor="([^"]+)"[^>]*>(.*?)</w:hyperlink>', p, re.S)
         r = re.search(
             r"<w:instrText[^>]*>\s*PAGEREF\s+(\S+)\s+\\h\s*</w:instrText>", p
         )
-        if m and r and m.group(1) == r.group(1):
-            entries.append((p, m.group(1), m.group(2)))
+        if hl and r and hl.group(1) == r.group(1):
+            t_parts = re.findall(r"<w:t[^>]*>([^<]*)</w:t>", hl.group(2))
+            entry_text = html.unescape("".join(t_parts))
+            entries.append((p, html.unescape(hl.group(1)), entry_text))
     return entries
 
 
@@ -134,7 +141,8 @@ def render_pdf(docx):
 
 def main():
     src, dst = sys.argv[1], sys.argv[2]
-    shutil.copy(src, dst)
+    if not (os.path.exists(dst) and os.path.samefile(src, dst)):
+        shutil.copy(src, dst)
 
     if not shutil.which("soffice") or not shutil.which("pdftotext"):
         print("[warn] docx-pagenum: soffice/pdftotext unavailable; TOC page numbers keep cached values (Word updates on open)")
@@ -168,21 +176,34 @@ def main():
         print("[warn] docx-pagenum: decimal body page not found in rendered PDF")
         return
 
+    pre_toc_front_ids = {
+        "kata-pengantar",
+        "prakata",
+        "lembar-pengesahan",
+        "halaman-pengesahan",
+        "abstrak",
+        "abstract",
+        "preface",
+        "approval-sheet",
+        "foreword",
+        "acknowledgements",
+        "acknowledgments",
+    }
+    post_toc_front_ids = {
+        "daftar-gambar",
+        "daftar-tabel",
+        "daftar-lampiran",
+        "list-of-figures",
+        "list-of-tables",
+        "list-of-appendices",
+    }
     entries = parse_entries(doc)
     injected = 0
     for para, pid, text in entries:
-        if pid in (
-            "kata-pengantar",
-            "lembar-pengesahan",
-            "abstrak",
-            "abstract",
-            "preface",
-            "approval-sheet",
-            "foreword",
-            "acknowledgements",
-            "acknowledgments",
-        ):
+        if pid in pre_toc_front_ids:
             page = find_page(pages, text, 1, toc_start - 1)
+        elif pid in post_toc_front_ids:
+            page = find_page(pages, text, toc_start + 1, first_dec - 1, exclude_pages={toc_start})
         else:
             page = find_page(pages, needle_of(text), first_dec, max(pages))
         if not page:

@@ -10,6 +10,6 @@ Plain-text Markdown coupled with Pandoc [@pandoc2024manual] removes structural d
 
 This study evaluates three properties of a unified dual-engine publishing architecture:
 
-1. **Structural parity**: matching chapter numbering, bibliography entries, and margin geometry between PDF and DOCX outputs.
-2. **Compilation latency**: measuring cold and incremental build times on multi-chapter manuscripts.
-3. **Auditability**: verifying citation integrity and structural compliance automatically before submission.
+1. Structural parity: matching chapter numbering, bibliography entries, and margin geometry between PDF and DOCX outputs.
+2. Compilation latency: measuring cold and incremental build times on multi-chapter manuscripts.
+3. Auditability: verifying citation integrity and structural compliance automatically before submission.

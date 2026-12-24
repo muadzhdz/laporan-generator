@@ -13,10 +13,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y imagemagick xz-utils unzip python3 poppler-utils lua5.4 nodejs
+          sudo apt-get install -y imagemagick xz-utils unzip python3 poppler-utils lua5.4
           wget -q "https://github.com/jgm/pandoc/releases/download/3.7.0.2/pandoc-3.7.0.2-1-amd64.deb" -O /tmp/pandoc.deb
           sudo dpkg -i /tmp/pandoc.deb
           wget -q "https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz" -O /tmp/typst.tar.xz
@@ -80,6 +84,7 @@ jobs:
       - name: Check JavaScript syntax and unit tests
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           node --check bin/nyerast.js
           node --check lib/build.js
           node --check lib/preset.js
@@ -89,6 +94,7 @@ jobs:
       - name: Test Nyerast CLI commands on Windows
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           node bin/nyerast.js help
           node bin/nyerast.js preset list
           node bin/nyerast.js preset validate
@@ -96,6 +102,7 @@ jobs:
       - name: Build PDF and DOCX via Nyerast CLI on Windows
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           $project = Join-Path $env:TEMP ("nyerast-ci-" + [guid]::NewGuid())
           node bin/nyerast.js init $project --preset standard
           if ($LASTEXITCODE -ne 0) { throw "Project initialization failed: $LASTEXITCODE" }
@@ -105,7 +112,9 @@ jobs:
           Remove-Item $project -Recurse -Force -ErrorAction SilentlyContinue
       - name: Test MCP integration on Windows
         shell: pwsh
-        run: node tests/test_mcp.js
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          node tests/test_mcp.js
 
   macos-validation:
     runs-on: macos-latest

@@ -372,6 +372,7 @@ async function runMcpTest() {
     }
   });
   const mcpForceGuardRes = await waitForResponse(152);
+  assert.strictEqual(mcpForceGuardRes.result.isError, true, "nyerast_init failure must set isError: true");
   const mcpForceGuardData = JSON.parse(mcpForceGuardRes.result.content[0].text);
   assert.strictEqual(mcpForceGuardData.success, false);
   assert.ok(fs.readFileSync(guardChapter, "utf8").includes("MCP GUARDED PROSE"));
@@ -643,6 +644,47 @@ async function runMcpTest() {
   assert.strictEqual(mcpMod.VERSION, pkg.version);
   assert.ok(!mcpMod.USER_AGENT.includes("support@example.com"));
   assert.ok(mcpMod.USER_AGENT.includes("contact@muadz.dev"));
+
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("0:0:0:0:0:0:0:1"), true);
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("0:0:0:0:0:ffff:127.0.0.1"), true);
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("0:0:0:0:0:ffff:7f00:1"), true);
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("64:ff9b::127.0.0.1"), true);
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("192.0.2.1"), true);
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("198.51.100.1"), true);
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("203.0.113.1"), true);
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("::127.0.0.1"), true);
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("::ffff:0:127.0.0.1"), true);
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("fec0::1"), true);
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("2002:7f00:0001::1"), true);
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("2001:0000:4136:e378:8000:63bf:3fff:fdd2"), true);
+  assert.strictEqual(mcpMod.isPrivateOrReservedIp("93.184.216.34"), false);
+  const pinnedList = await mcpMod.assertPublicHost("93.184.216.34");
+  assert.deepStrictEqual(pinnedList, [{ address: "93.184.216.34", family: 4 }]);
+  const normInitDir = path.join(tempRoot, "mcp-norm-preset-init");
+  const normInitRes = await mcpMod.handleToolCall("nyerast_init", { target_dir: normInitDir, preset: "itb-ta.yml" });
+  assert.strictEqual(normInitRes.isError, undefined, JSON.stringify(normInitRes));
+  assert.ok(fs.readFileSync(path.join(normInitDir, "metadata.yml"), "utf8").includes('preset: "itb-ta"'));
+  assert.deepStrictEqual(
+    mcpMod.filterRedirectHeaders({ Accept: "application/x-bibtex", Authorization: "Bearer secret", Cookie: "a=b" }, false),
+    { Accept: "application/x-bibtex" }
+  );
+  assert.strictEqual(mcpMod.encodeDoiPath("10.1145/3377811.3380327"), "10.1145/3377811.3380327");
+  assert.deepStrictEqual(mcpMod.extractBibKeys("  @article{indented2026,\n  title={Hi}\n}\n"), ["indented2026"]);
+
+  const skillText = fs.readFileSync(path.join(__dirname, "../.agents/skills/nyerast/SKILL.md"), "utf8");
+  const toolByName = new Map(mcpMod.TOOLS.map((t) => [t.name, t]));
+  const skillToolMatches = skillText.matchAll(/`(nyerast_[a-z_]+)\(\{([^}]*)\}\)`/g);
+  for (const m of skillToolMatches) {
+    const tName = m[1];
+    const tool = toolByName.get(tName);
+    assert.ok(tool, "SKILL.md references unknown MCP tool: " + tName);
+    const props = (tool.inputSchema && tool.inputSchema.properties) || {};
+    for (const rawPart of m[2].split(",")) {
+      const key = rawPart.split(":")[0].trim();
+      if (!key) continue;
+      assert.ok(Object.prototype.hasOwnProperty.call(props, key), "SKILL.md parameter '" + key + "' missing in " + tName + " schema");
+    }
+  }
 
   assert.strictEqual(typeof mcpMod.computeBuildOutcome, "function", "lib/mcp.js must export computeBuildOutcome");
   assert.deepStrictEqual(

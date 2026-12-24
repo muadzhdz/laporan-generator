@@ -23,20 +23,17 @@
   author: ($for(author)$content-to-str([$author.name$]),$endfor$),
 )
 
-$if(margin_top)$
-#let doc-margin = (
-  top: $margin_top$,
-  bottom: $margin_bottom$,
-  left: $margin_left$,
-  right: $margin_right$,
-)
-$else$
-#let doc-margin = if "$margin_preset$" == "skripsi-4433" or "$margin_preset$" == "4-4-3-3" {
+#let default-doc-margin = if "$margin_preset$" == "skripsi-4433" or "$margin_preset$" == "4-4-3-3" {
   (top: 4cm, bottom: 3cm, left: 4cm, right: 3cm)
 } else {
   (top: 2cm, bottom: 3cm, left: 2.5cm, right: 2.5cm)
 }
-$endif$
+#let doc-margin = (
+  top: $if(margin_top)$$margin_top$$else$default-doc-margin.top$endif$,
+  bottom: $if(margin_bottom)$$margin_bottom$$else$default-doc-margin.bottom$endif$,
+  left: $if(margin_left)$$margin_left$$else$default-doc-margin.left$endif$,
+  right: $if(margin_right)$$margin_right$$else$default-doc-margin.right$endif$,
+)
 
 #let is-journal = ("$doc_type$" == "journal" or "$is_journal$" == "true" or "$cover_show$" == "false")
 
@@ -159,16 +156,16 @@ $endif$
 
 #show heading.where(level: 2): it => {
   block(above: 1.0em, below: 0.5em)[
-    #text(size: 12pt, weight: "bold")[#it]
+    #text(size: if is-journal { 10.5pt } else { 12pt }, weight: "bold")[#it]
   ]
-  par(leading: 0.75em)[]
+  par[]
 }
 
 #show heading.where(level: 3): it => {
   block(above: 0.8em, below: 0.4em)[
-    #text(size: 12pt, weight: "bold")[#it]
+    #text(size: if is-journal { 10pt } else { 12pt }, weight: "bold")[#it]
   ]
-  par(leading: 0.75em)[]
+  par[]
 }
 
 #show figure: it => it + par[]

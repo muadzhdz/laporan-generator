@@ -19,14 +19,28 @@ complete -c nyerast -n "__fish_seen_subcommand_from init" -F
 complete -c nyerast -n "__fish_seen_subcommand_from preset; and not __fish_seen_subcommand_from $nyerast_preset_subcmds" -a "$nyerast_preset_subcmds"
 complete -c nyerast -n "__fish_seen_subcommand_from preset; and __fish_seen_subcommand_from show apply diff validate" -a "$nyerast_presets"
 complete -c nyerast -n "__fish_seen_subcommand_from preset; and __fish_seen_subcommand_from validate" -l all -d "Validate all presets"
-complete -c nyerast -n "__fish_seen_subcommand_from preset; and __fish_seen_subcommand_from scan" -l preset-id -l name -l output-dir -l non-interactive -l apply -F
+complete -c nyerast -n "__fish_seen_subcommand_from preset; and __fish_seen_subcommand_from scan" -l preset-id -d "Preset ID" -r
+complete -c nyerast -n "__fish_seen_subcommand_from preset; and __fish_seen_subcommand_from scan" -l name -d "Preset name" -r
+complete -c nyerast -n "__fish_seen_subcommand_from preset; and __fish_seen_subcommand_from scan" -l output-dir -d "Output directory" -r -F
+complete -c nyerast -n "__fish_seen_subcommand_from preset; and __fish_seen_subcommand_from scan" -l non-interactive -d "Skip confirmation prompt"
+complete -c nyerast -n "__fish_seen_subcommand_from preset; and __fish_seen_subcommand_from scan" -l apply -d "Apply scanned preset"
+complete -c nyerast -n "__fish_seen_subcommand_from preset; and __fish_seen_subcommand_from scan" -F
 
 complete -c nyerast -n "__fish_seen_subcommand_from citations; and not __fish_seen_subcommand_from verify" -a "verify"
-complete -c nyerast -n "__fish_seen_subcommand_from citations; and __fish_seen_subcommand_from verify" -l bib -l json -l offline -l cache -F
+complete -c nyerast -n "__fish_seen_subcommand_from citations; and __fish_seen_subcommand_from verify" -l bib -d "Custom BibTeX file" -r -F
+complete -c nyerast -n "__fish_seen_subcommand_from citations; and __fish_seen_subcommand_from verify" -l json -d "Emit JSON output"
+complete -c nyerast -n "__fish_seen_subcommand_from citations; and __fish_seen_subcommand_from verify" -l offline -d "Check local cache only"
+complete -c nyerast -n "__fish_seen_subcommand_from citations; and __fish_seen_subcommand_from verify" -l cache -d "DOI cache file" -r -F
 
-complete -c nyerast -n "__fish_seen_subcommand_from audit" -l strict -l json -l all -l dir -F
-complete -c nyerast -n "__fish_seen_subcommand_from doctor check stats" -l json -F
-complete -c nyerast -n "__fish_seen_subcommand_from import ingest" -s o -l output -l append -F
+complete -c nyerast -n "__fish_seen_subcommand_from audit" -l strict -d "Fail when score exceeds 15"
+complete -c nyerast -n "__fish_seen_subcommand_from audit" -l json -d "Emit JSON output"
+complete -c nyerast -n "__fish_seen_subcommand_from audit" -l all -d "Audit all Markdown files"
+complete -c nyerast -n "__fish_seen_subcommand_from audit" -l dir -d "Target directory" -r -F
+complete -c nyerast -n "__fish_seen_subcommand_from doctor check stats" -l json -d "Emit JSON output" -F
+complete -c nyerast -n "__fish_seen_subcommand_from import ingest" -s o -l output -d "Output Markdown file" -r -F
+complete -c nyerast -n "__fish_seen_subcommand_from import ingest" -l append -d "Append to output file"
+complete -c nyerast -n "__fish_seen_subcommand_from sync-hosts" -l all -d "Sync all supported hosts"
 complete -c nyerast -n "__fish_seen_subcommand_from sync-hosts" -l hosts -xa "$nyerast_hosts"
-complete -c nyerast -n "__fish_seen_subcommand_from setup" -l docker -l nix
+complete -c nyerast -n "__fish_seen_subcommand_from setup" -l docker -d "Verify Docker environment"
+complete -c nyerast -n "__fish_seen_subcommand_from setup" -l nix -d "Verify Nix flake environment"
 complete -c nyerast -n "__fish_seen_subcommand_from build pdf docx view watch clean bundle" -F

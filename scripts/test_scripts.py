@@ -1619,6 +1619,122 @@ class TestSecurityAndReleaseAudit(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             self.assertIn("safety limit", proc.stderr.lower())
 
+    def test_audit_forensics_abbreviation_word_boundary_and_new_tells(self):
+        en = audit_forensics.split_into_sentences(
+            "We evaluated this approach. Latency remained high. Throughput was optimal. Results matched our model."
+        )
+        self.assertEqual(len(en), 4, en)
+        id_s = audit_forensics.split_into_sentences(
+            "Pengujian ini telah selesai. Hasilnya sangat mudah. Data ini cukup rasional. Sistem berjalan stabil."
+        )
+        self.assertEqual(len(id_s), 4, id_s)
+        abbr = audit_forensics.split_into_sentences("Ditulis oleh Dr. Budi di Hal. 5. Selesai diuji.")
+        self.assertEqual(len(abbr), 2, abbr)
+        res = audit_forensics.analyze_text(
+            "Great question! Here is the revised paragraph for your paper. "
+            "As an AI language model, experts widely agree that the method works well. "
+            "🚀 Results are shown below in detail with clear metrics across five trials."
+        )
+        tells = res.get("structural_tells", {})
+        self.assertGreaterEqual(tells.get("chatbot_residue", 0), 1)
+        self.assertGreaterEqual(tells.get("knowledge_disclaimers", 0), 1)
+        self.assertGreaterEqual(tells.get("borrowed_authority", 0), 1)
+        self.assertGreaterEqual(tells.get("decorative_emojis", 0), 1)
+
+    def test_finalize_docx_linebreak_and_multi_front_matter_footers(self):
+        xml = (
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            '<w:body>'
+            '<w:p><w:r><w:t>COVER</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:sectPr><w:footerReference w:type="default" r:id="rId1"/></w:sectPr></w:pPr></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>LEMBAR PENGESAHAN</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:sectPr><w:footerReference w:type="default" r:id="rId1"/></w:sectPr></w:pPr></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>ABSTRAK</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:sectPr><w:footerReference w:type="default" r:id="rId1"/></w:sectPr></w:pPr></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>KATA PENGANTAR</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:sectPr><w:footerReference w:type="default" r:id="rId1"/></w:sectPr></w:pPr></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>BAB I</w:t><w:br/><w:t>PENDAHULUAN</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:sectPr><w:footerReference w:type="default" r:id="rId1"/></w:sectPr></w:pPr></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>BAB II</w:t><w:br/><w:t>TINJAUAN PUSTAKA</w:t></w:r></w:p>'
+            '</w:body></w:document>'
+        )
+        kinds = finalize_docx.classify_document_headings(xml)
+        self.assertEqual(kinds["BAB I PENDAHULUAN"], "roman")
+        self.assertEqual(kinds["BAB II TINJAUAN PUSTAKA"], "decimal-start")
+        out, _ = finalize_docx.process(xml)
+        self.assertEqual(out.count("footerReference"), 4, "Only the cover sectPr should drop footerReference")
+        self.assertIn('w:fmt="lowerRoman" w:start="1"', out)
+        self.assertIn('w:fmt="decimal" w:start="1"', out)
+
+    def test_docx_pagenum_unescapes_xml_entities(self):
+        para = (
+            '<w:p w14:paraId="1234"><w:hyperlink w:anchor="r-d">'
+            '<w:r><w:t>RESEARCH &amp; </w:t></w:r><w:r><w:t>DEVELOPMENT</w:t></w:r>'
+            '</w:hyperlink><w:r><w:instrText xml:space="preserve"> PAGEREF r-d \\h </w:instrText></w:r></w:p>'
+        )
+        entries = docx_pagenum.parse_entries(para)
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0][2], "RESEARCH & DEVELOPMENT")
+
+    def test_output_name_rejects_dot_suffixed_reserved_names(self):
+        import output_name
+        for bad_name in ("CON.backup", "NUL.foo", "com1.v2"):
+            with tempfile.TemporaryDirectory() as tmp:
+                with open(os.path.join(tmp, "metadata.yml"), "w", encoding="utf-8") as f:
+                    f.write(f'title: "Test"\noutput_name: "{bad_name}"\n')
+                with self.assertRaises(ValueError):
+                    output_name.resolve_output_name(tmp)
+
+    def test_fish_completion_no_chained_long_flags(self):
+        import re
+        fish_path = os.path.join(ROOT_DIR, "completions", "nyerast.fish")
+        with open(fish_path, "r", encoding="utf-8") as f:
+            for idx, line in enumerate(f, 1):
+                if line.strip().startswith("complete "):
+                    long_flags = re.findall(r"(?:^|\s)-l\s+", line)
+                    self.assertLessEqual(len(long_flags), 1, f"nyerast.fish:{idx} chains multiple -l flags")
+
+    def test_finalize_docx_dedupes_adjacent_empty_sectpr_and_applies_margins(self):
+        xml = (
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            '<w:body>'
+            '<w:p><w:r><w:t>COVER</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:sectPr><w:pgMar w:top="1134" w:right="1417" w:bottom="1701" w:left="1417"/></w:sectPr></w:pPr></w:p>'
+            '<w:bookmarkStart w:id="1" w:name="preface"/>'
+            '<w:p><w:pPr><w:sectPr><w:pgMar w:top="1134" w:right="1417" w:bottom="1701" w:left="1417"/></w:sectPr></w:pPr></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>PREFACE</w:t></w:r></w:p>'
+            '<w:sectPr><w:pgMar w:top="1134" w:right="1417" w:bottom="1701" w:left="1417"/></w:sectPr>'
+            '</w:body></w:document>'
+        )
+        root, is_frag, decl, ns = finalize_docx._parse_xml_or_fragment(xml)
+        finalize_docx.apply_explicit_margins_tree(root, (1077, 1077, 1440, 1077))
+        removed = finalize_docx._dedupe_adjacent_empty_sectpr(root)
+        self.assertEqual(removed, 1)
+        out = finalize_docx._serialize_xml_or_fragment(root, is_frag, decl, ns)
+        self.assertIn('w:top="1077"', out)
+        self.assertIn('w:bottom="1440"', out)
+        self.assertEqual(out.count("w:sectPr"), 4)
+
+    def test_docx_pagenum_case_insensitive_and_excludes_toc_page(self):
+        pages = {
+            1: ["Cover Title"],
+            2: ["Kata Pengantar", "Isi pengantar.", "i"],
+            3: ["DAFTAR ISI", "KATA PENGANTAR ..... ii", "ii"],
+        }
+        self.assertEqual(docx_pagenum.find_page(pages, "KATA PENGANTAR", 1, 3, exclude_pages={3}), 2)
+        self.assertIsNone(docx_pagenum.find_page({3: ["DAFTAR ISI", "LIST OF FIGURES ..... iii"]}, "LIST OF FIGURES", 3, 3, exclude_pages={3}))
+
+    def test_audit_forensics_avoids_scholarly_symbol_and_draft_false_positives(self):
+        res = audit_forensics.analyze_text(
+            "Berikut adalah draft awal arsitektur sistem pengujian yang dirancang secara bertahap. "
+            "Kolom tabel menandai hasil lolos dengan ✓, gagal dengan ✗, bintang ✦, dan notasi musik ♯ atau ♭. "
+            "Contoh simbol di inline code `🚀` juga diabaikan pada evaluasi heuristik."
+        )
+        tells = res.get("structural_tells", {})
+        self.assertEqual(tells.get("decorative_emojis", 0), 0, tells)
+        self.assertEqual(tells.get("chatbot_residue", 0), 0, tells)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

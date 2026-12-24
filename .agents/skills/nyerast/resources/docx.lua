@@ -229,6 +229,12 @@ local function Meta(meta)
       pair[2](val)
     end
   end
+  if approval_docx_statement ~= "" and not approval_docx_statement:match("%s$") then
+    approval_docx_statement = approval_docx_statement .. " "
+  end
+  if id_number_prefix ~= "" and not id_number_prefix:match("%s$") then
+    id_number_prefix = id_number_prefix .. " "
+  end
 
   local is_journal_meta = (meta_str(meta, "doc_type") == "journal" or meta_str(meta, "cover_show") == "false")
   local raw_pfx = nil
@@ -686,7 +692,6 @@ function Pandoc(doc)
         blocks[#blocks + 1] = para({ pandoc.Str(id_number_prefix .. d_nip) }, "CoverLine")
       end
     end
-    blocks[#blocks + 1] = pagebreak()
   end
 
   -- Optional Indonesian Abstract (abstract_id)
@@ -713,7 +718,6 @@ function Pandoc(doc)
         })
       end
     end
-    blocks[#blocks + 1] = pagebreak()
   end
 
   -- Optional Abstract English (abstract_en)
@@ -740,7 +744,6 @@ function Pandoc(doc)
         })
       end
     end
-    blocks[#blocks + 1] = pagebreak()
   end
 
   meta.title = nil

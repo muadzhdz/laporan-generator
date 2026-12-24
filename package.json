@@ -1,7 +1,7 @@
 {
   "name": "nyerast",
   "version": "0.1.0",
-  "description": "Academic Document & Thesis Generator — Markdown to Typst PDF + OpenXML DOCX with Native MCP Server & Multi-Host AI Agent Skills",
+  "description": "Write in Markdown. Publish to Typst PDF & Word DOCX. Native MCP for AI agents.",
   "main": "bin/nyerast.js",
   "bin": {
     "nyerast": "bin/nyerast.js",
@@ -44,9 +44,15 @@
     "typst",
     "pandoc",
     "docx",
+    "markdown",
+    "openxml",
+    "academic-writing",
     "academic-publishing",
     "thesis-generator",
     "markdown-to-pdf",
+    "bibtex",
+    "humanizer",
+    "zero-dependency",
     "ai-agents",
     "mcp",
     "model-context-protocol",
@@ -54,6 +60,16 @@
     "claude-code",
     "codex",
     "skills"
+  ],
+  "funding": [
+    {
+      "type": "ko-fi",
+      "url": "https://ko-fi.com/muadzhdz"
+    },
+    {
+      "type": "saweria",
+      "url": "https://saweria.co/muadzhdz"
+    }
   ],
   "author": "Mu'adz Hudzaifah <muadzhudzaifah511@gmail.com>",
   "license": "MIT",

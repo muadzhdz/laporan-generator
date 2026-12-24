@@ -19,18 +19,18 @@ Seluruh mesin kompilasi inti (`lib/build.js`, `lib/preset.js`, `lib/mcp.js`), pa
 
 Kompilasi dokumen PDF melalui `nyerast pdf` atau `nyerast build` menghasilkan keluaran tipografi deterministik (`Document.pdf` atau sesuai `output_name`):
 
-1. **Struktur Penomoran Bab Dua Baris** --- Sesuai dengan pedoman penulisan karya ilmiah di Indonesia, preset regional (`lang: "id"`) merender judul bab level 1 dalam dua baris simetris: baris pertama berisi prefix angka Romawi tebal (contoh: `BAB I`), dan baris kedua berisi judul bab dalam huruf kapital tebal 14pt (contoh: `PENDAHULUAN`).
-2. **Kerapian Spasi dan Indentasi Paragraf** --- Teks isi menggunakan font Libertinus Serif 12pt dengan spasi baris 1.5 (`leading: 0.75em`) dan perataan rata kanan-kiri (*justified*). Baris pertama setiap alinea diindentasi sebesar 1.25 cm.
-3. **Penyusunan Tabel dan Gambar yang Bersih** --- Seluruh gambar diposisikan di tengah halaman dengan keterangan caption otomatis (`Gambar 1.1: ...`). Tabel akademik memakai garis horizontal tipis tanpa border vertikal berlebih.
-4. **Sitasi Otomatis Format APA dan IEEE** --- Pengutipan dalam teks seperti `(Mädje & Haug, 2024)` ditautkan otomatis ke bagian `DAFTAR PUSTAKA` di akhir dokumen dengan penataan *hanging indent*.
+1. Struktur penomoran bab dua baris: sesuai dengan pedoman penulisan karya ilmiah di Indonesia, preset regional (`lang: "id"`) merender judul bab level 1 dalam dua baris simetris. Baris pertama berisi prefix angka Romawi tebal (contoh: `BAB I`), dan baris kedua berisi judul bab dalam huruf kapital tebal 14pt (contoh: `PENDAHULUAN`).
+2. Kerapian spasi dan indentasi paragraf: teks isi menggunakan font Libertinus Serif 12pt dengan spasi baris 1.5 (`leading: 0.75em`) dan perataan rata kanan-kiri (*justified*). Baris pertama setiap alinea diindentasi sebesar 1.25 cm.
+3. Penyusunan tabel dan gambar yang bersih: seluruh gambar diposisikan di tengah halaman dengan keterangan caption otomatis (`Gambar 1.1: ...`). Tabel akademik memakai garis horizontal tipis tanpa border vertikal berlebih.
+4. Sitasi otomatis format APA dan IEEE: pengutipan dalam teks seperti `(Mädje & Haug, 2024)` ditautkan otomatis ke bagian `DAFTAR PUSTAKA` di akhir dokumen dengan penataan *hanging indent*.
 
 ## Evaluasi Hasil Keluaran Dokumen Word (DOCX Multi-Pass)
 
 Dokumen Microsoft Word (`Document.docx`) yang dihasilkan melalui Pandoc, filter Lua (`docx.lua`), dan post-processor `xml.etree.ElementTree` (`scripts/finalize-docx.py`) mempertahankan paritas tata letak terhadap versi PDF:
 
-1. **Pemisahan Seksi dan Penomoran Halaman** --- Sampul depan tampil tanpa nomor halaman, bagian `KATA PENGANTAR` dan `DAFTAR ISI` memakai angka Romawi kecil (*i, ii*), dan penomoran di-reset ke angka Arab (*1, 2, 3...*) tepat pada `BAB I`.
-2. **Daftar Isi Otomatis Terhubung (Hyperlinked TOC)** --- Entri Daftar Isi memiliki *hyperlink internal* serta nilai cache halaman aktual yang disuntikkan satu lintasan oleh `scripts/docx-pagenum.py`.
-3. **Integritas Namespace OpenXML** --- Mutasi struktur XML melalui AST `ElementTree` menjaga seluruh deklarasi `xmlns:*` dan atribut `mc:Ignorable` tanpa penulisan ulang berbasis regex.
+1. Pemisahan seksi dan penomoran halaman: sampul depan tampil tanpa nomor halaman, bagian `KATA PENGANTAR` dan `DAFTAR ISI` memakai angka Romawi kecil (*i, ii*), dan penomoran di-reset ke angka Arab (*1, 2, 3...*) tepat pada `BAB I`.
+2. Daftar Isi otomatis terhubung (*hyperlinked TOC*): entri Daftar Isi memiliki *hyperlink internal* serta nilai cache halaman aktual yang disuntikkan satu lintasan oleh `scripts/docx-pagenum.py`.
+3. Integritas namespace OpenXML: mutasi struktur XML melalui AST `ElementTree` menjaga seluruh deklarasi `xmlns:*` dan atribut `mc:Ignorable` tanpa penulisan ulang berbasis regex.
 
 ## Analisis Komparasi Kinerja dan Efisiensi
 

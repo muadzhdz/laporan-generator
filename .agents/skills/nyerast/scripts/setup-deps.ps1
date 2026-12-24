@@ -75,6 +75,10 @@ if ($hasWinget) {
     }
 }
 
+$machinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+$env:Path = "$localBin;$machinePath;$userPath"
+
 $typstAvailable = (Get-Command "typst" -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $localBin "typst.exe"))
 $pandocAvailable = (Get-Command "pandoc" -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $localBin "pandoc.exe"))
 
@@ -90,7 +94,7 @@ if (-not $typstAvailable -or -not $pandocAvailable) {
     if (-not $typstAvailable) {
         Write-Host "--> Downloading Typst standalone release..." -ForegroundColor White
         $typstZip = Join-Path $env:TEMP "typst-x86_64-pc-windows-msvc.zip"
-        $typstUrl = "https://github.com/typst/typst/releases/latest/download/typst-x86_64-pc-windows-msvc.zip"
+        $typstUrl = "https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-pc-windows-msvc.zip"
         try {
             Invoke-WebRequest -Uri $typstUrl -OutFile $typstZip -UseBasicParsing
             Expand-Archive -Path $typstZip -DestinationPath (Join-Path $env:TEMP "typst-extracted") -Force
@@ -139,6 +143,17 @@ Write-Host "[3/3] Refreshing session Environment PATH..." -ForegroundColor Yello
 $machinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
 $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
 $env:Path = "$localBin;$machinePath;$userPath"
+
+$finalTypst = (Get-Command "typst" -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $localBin "typst.exe"))
+$finalPandoc = (Get-Command "pandoc" -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $localBin "pandoc.exe"))
+
+if (-not $finalTypst -or -not $finalPandoc) {
+    Write-Host ""
+    Write-Host "[ERROR] Setup incomplete. Missing required dependencies:" -ForegroundColor Red
+    if (-not $finalTypst) { Write-Host "  - typst" -ForegroundColor Red }
+    if (-not $finalPandoc) { Write-Host "  - pandoc" -ForegroundColor Red }
+    exit 1
+}
 
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Green

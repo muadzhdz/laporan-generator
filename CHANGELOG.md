@@ -6,9 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-23
+## [0.1.0] - 2026-12-24
 
-> **Rebrand & Architectural Rebirth**: `laporan-generator` (`v1.0.0`–`v4.0.3`) is relaunched as **`nyerast`** (`v0.1.0`) — an English-first, multi-language, zero-dependency Node.js academic publishing engine with native MCP tools. See [docs/migrations/from-laporan-generator.md](docs/migrations/from-laporan-generator.md) for upgrading existing `v4.x` workspaces.
+> **Rebrand & Architectural Rebirth**: `laporan-generator` (`v1.0.0`–`v4.0.3`) is relaunched as **`nyerast`** (`v0.1.0`) — an English-first, multi-language, zero-dependency Node.js academic publishing engine with native MCP tools. See [docs/migrations/from-laporan-generator.md](https://github.com/muadzhdz/nyerast/blob/main/docs/migrations/from-laporan-generator.md) for upgrading existing `v4.x` workspaces.
 
 ### Added
 - **Pure Node.js Zero-Dependency Engine**: New cross-platform orchestration modules (`lib/build.js`, `lib/preset.js`, `lib/clean.js`, `lib/view.js`, `lib/watch.js`) unifying Linux, macOS, and Windows execution.
@@ -17,7 +17,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Safe Custom Output Naming (`output_name`)**: Default outputs are `Document.pdf` and `Document.docx`, overridable via validated `output_name` across all JS and Python tools (strictly rejecting path separators, traversal sequences, colons, and control characters).
 - **4 Global English Presets & 2 English Sample Projects**: Added `academic-standard`, `thesis`, `ieee-paper`, and `apa7-paper` presets (`lang: "en"`) plus `examples/04-Global-Thesis-EN` and `examples/05-IEEE-Paper-EN`, bringing total presets to 18 and verified sample builds to 5.
 - **Flagship Indonesian Preset Regression Suite**: Audited and locked formatting rules for `ui-skripsi`, `itb-ta`, `ugm-skripsi`, `its-skripsi`, and `ipb-ppki` with primary source citations and regression tests.
-- **Humanizer-Grade AI Authoring Protocol**: Redesigned `docs/prompt.md` into a 4-pass anti-AI-slop academic authoring engine inspired by `blader/humanizer` and Wikipedia `WP:AISIGNS`, covering bilingual (EN + ID) prose craft, checkability, voice calibration, and adversarial self-critique.
+- **Humanizer-Grade AI Authoring Protocol**: Redesigned `docs/prompt.md` into a 4-pass anti-AI-slop academic authoring engine adapting `blader/humanizer` v5.0.2 (all 26 patterns across Categories A–F) plus 2 academic `WP:AISIGNS` extensions (28 patterns, EN + ID EYD V), Voice Calibration override rules, prompt-injection defense, and 11 deterministic structural-tell families in `scripts/audit-forensics.py`.
+- **Native OpenAI Codex CLI & Multi-Host Sync**: Added automatic `~/.codex/config.toml` (`[mcp_servers.nyerast]`) and `~/.codex/skills/nyerast/` sync/uninstall alongside Antigravity, Claude Code, cross-platform Claude Desktop (Linux/macOS/Windows), OpenCode (comment-preserving JSONC), Kiro, and Grok.
+- **Security & Dual-Engine Parity Hardening**: Added full workspace/output symlink confinement, IPv4/IPv6 SSRF blocking with pinned Happy Eyeballs DNS lookup, cross-origin DOI `Accept` header preservation, CLI `--help`/unknown-flag safety guards, non-blocking async `watch`, journal DOCX margin synchronization, and adjacent empty cover `<w:sectPr>` deduplication.
 - **Migration Guide**: Added `docs/migrations/from-laporan-generator.md` covering CLI/MCP renames, `output_name`, `lang`, `--eject-template`, and legacy host cleanup.
 
 ### Changed
