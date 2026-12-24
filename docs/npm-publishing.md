@@ -1,36 +1,56 @@
-# Rilis ke npm
+# Publishing `nyerast` to npm
 
-Paket [`laporan-generator`](https://www.npmjs.com/package/laporan-generator) sudah terdaftar di npm. Workflow `.github/workflows/release.yml` menerbitkan versi baru ketika tag rilis dibuat, setelah validasi Windows, macOS, dan Nix lulus.
+`.github/workflows/release.yml` automatically validates Windows, macOS, and Nix Linux, publishes `nyerast` to npm via **OIDC Trusted Publishing**, builds EN + ID sample release assets, and creates a GitHub Release whenever a `v*` tag is pushed.
 
-## Konfigurasi satu kali di npm
+---
 
-1. Masuk ke akun npm yang memiliki paket `laporan-generator`.
-2. Buka halaman paket → **Settings** → **Trusted Publisher**.
-3. Pilih **GitHub Actions**, lalu isi:
-   - Organization or user: `muadzhdz`
-   - Repository: `laporan-generator`
-   - Workflow filename: `release.yml`
-   - Environment: kosongkan
-4. Izinkan direct publishing (`npm publish`) untuk publisher ini.
-5. Selesaikan publish pertama dalam 2 hari setelah membuat konfigurasi trusted publisher.
+## 1. One-Time Brand-New Package Bootstrap & npm Trusted Publisher Setup
 
-Trusted Publishing memakai OIDC GitHub Actions, sehingga workflow tidak membutuhkan `NPM_TOKEN`. npm juga menerbitkan provenance untuk paket publik dari repository publik. Lihat [dokumentasi resmi npm](https://docs.npmjs.com/trusted-publishers/) untuk kebijakan dan detail terkini.
+npm only allows configuring a Trusted Publisher on an **existing** package page. If `nyerast` has never been published to npm yet, run a one-time bootstrap first:
 
-## Alur rilis
+1. Temporarily set `"version"` in `package.json` to a bootstrap prerelease (for example `"0.1.0-alpha.0"`), then claim the package namespace from your local terminal:
+   ```sh
+   npm login
+   npm publish --access public --tag next
+   ```
+   *(Restore `"version": "0.1.0"` in `package.json` immediately after and do **not** commit the temporary bootstrap version.)*
+2. Sign in to [npmjs.com](https://www.npmjs.com/) with the account that owns **`nyerast`**.
+3. Open `https://www.npmjs.com/package/nyerast/access` → **Settings** → **Trusted Publisher** → **Add GitHub Actions** and configure (exact case-sensitive match):
+   - **Organization or user**: `muadzhdz`
+   - **Repository**: `nyerast`
+   - **Workflow filename**: `release.yml`
+   - **Environment**: *(leave blank)*
+4. Save the Trusted Publisher configuration. Once saved, pushing `git tag v0.1.0` publishes the official `0.1.0` release automatically via GitHub Actions with OIDC provenance attestations.
 
-1. Perbarui `package.json` dan seluruh banner/metadata versi ke versi yang sama.
-2. Pindahkan catatan versi dari `[Unreleased]` ke heading versi rilis di `CHANGELOG.md`.
-3. Pastikan perubahan sudah masuk ke `main` dan CI lintas platform lulus.
-4. Buat dan dorong tag yang sama dengan versi paket, dengan awalan `v` (contoh `v4.0.1`). Workflow menolak tag jika versinya tidak sama dengan `package.json`.
-5. Pantau job validasi dan job `release` di GitHub Actions. Setelah validasi lulus, job itu menerbitkan paket npm dan membuat GitHub Release.
+Trusted Publishing authenticates via GitHub Actions OIDC (`id-token: write`), requires no static `NPM_TOKEN`, and automatically emits npm provenance attestations. See the [npm Trusted Publishers documentation](https://docs.npmjs.com/trusted-publishers/) for current policy details.
 
-Jangan buat tag rilis sebelum trusted publisher di npm dikonfigurasi dan workflow yang memuat publisher tersebut sudah ada di GitHub. Membuat tag akan memulai proses publikasi.
+---
 
-## Pemeriksaan sebelum rilis
+## 2. Pre-Release Checklist
 
 ```sh
+# 1. Verify package contents and size
 npm pack --dry-run
-npm view laporan-generator version
+
+# 2. Verify full test suite & all 5 example builds
+python3 scripts/test_scripts.py
+python3 scripts/validate-preset.py --all
+nix develop --command bash -lc './tests/test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'
+
+# 3. Check current published version (if already on npm)
+npm view nyerast version
 ```
 
-Periksa daftar berkas tarball sebelum rilis dan pastikan versi npm saat ini memang lebih rendah daripada versi yang akan diterbitkan.
+---
+
+## 3. Cutting a Release
+
+1. Update `package.json` and `.claude-plugin/plugin.json` to the target semantic version (e.g., `0.1.0`).
+2. Move release notes under `## [0.1.0] - YYYY-MM-DD` in [CHANGELOG.md](../CHANGELOG.md).
+3. Merge changes into `main` and confirm all CI checks in `.github/workflows/build.yml` are green.
+4. Create and push the matching `v`-prefixed tag (the workflow aborts if `tag != package.json` version):
+   ```sh
+   git tag v0.1.0
+   git push origin v0.1.0
+   ```
+5. Monitor `windows-validation`, `macos-validation`, `nix-validation`, and `release` in GitHub Actions.

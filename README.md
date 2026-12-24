@@ -1,80 +1,103 @@
 <p align="center">
-  <img src="templates/default/logo.jpg" alt="Laporan Generator" width="140" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/nyerast-lockup-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/nyerast-lockup-light.svg" />
+    <img src="assets/nyerast-lockup-light.svg" alt="Nyerast" width="360" />
+  </picture>
 </p>
-
-<h1 align="center">Laporan Generator</h1>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/laporan-generator"><img src="https://img.shields.io/npm/v/laporan-generator?style=flat-square&color=cb3837&logo=npm" alt="Versi npm" /></a>
-  <a href="https://github.com/muadzhdz/laporan-generator/actions/workflows/build.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/muadzhdz/laporan-generator/build.yml?branch=main&style=flat-square&logo=github&label=Build%20(main)" alt="Build branch main" /></a>
-  <a href="https://www.npmjs.com/package/laporan-generator"><img src="https://img.shields.io/npm/dw/laporan-generator?style=flat-square&label=unduhan%2Fminggu" alt="Unduhan npm per minggu" /></a>
-  <a href="https://github.com/muadzhdz/laporan-generator/releases"><img src="https://img.shields.io/github/v/release/muadzhdz/laporan-generator?style=flat-square&label=rilis" alt="Rilis GitHub terbaru" /></a>
-  <a href="https://github.com/muadzhdz/laporan-generator"><img src="https://img.shields.io/github/stars/muadzhdz/laporan-generator?style=flat-square" alt="GitHub stars" /></a>
-  <a href="#integrasi-mcp"><img src="https://img.shields.io/badge/MCP-Native%202.0-8A2BE2?style=flat-square&logo=anthropic" alt="MCP server" /></a>
+  <a href="https://www.npmjs.com/package/nyerast"><img src="https://img.shields.io/npm/v/nyerast?style=flat-square&color=cb3837&logo=npm" alt="npm version" /></a>
+  <a href="https://github.com/muadzhdz/nyerast/actions/workflows/build.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/muadzhdz/nyerast/build.yml?branch=main&style=flat-square&logo=github&label=CI%20(main)" alt="CI status" /></a>
+  <a href="https://www.npmjs.com/package/nyerast"><img src="https://img.shields.io/npm/dw/nyerast?style=flat-square&label=downloads%2Fweek" alt="npm weekly downloads" /></a>
+  <a href="https://github.com/muadzhdz/nyerast/releases"><img src="https://img.shields.io/github/v/release/muadzhdz/nyerast?style=flat-square&label=release" alt="Latest GitHub release" /></a>
+  <a href="#mcp-integration"><img src="https://img.shields.io/badge/MCP-Native%202.0-8A2BE2?style=flat-square&logo=anthropic" alt="MCP server" /></a>
   <a href="https://typst.app/"><img src="https://img.shields.io/badge/Typst-0.15%2B-239DAD?style=flat-square&logo=typst&logoColor=white" alt="Typst 0.15+" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/muadzhdz/laporan-generator?style=flat-square" alt="Lisensi MIT" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/muadzhdz/nyerast?style=flat-square" alt="MIT License" /></a>
 </p>
 
-CLI untuk menyusun laporan akademik dari Markdown menjadi PDF (Typst) dan DOCX. Tersedia preset format, pemeriksaan dokumen, ekspor materi, dan integrasi MCP untuk AI agent.
+**Nyerast** is a zero-dependency Node.js CLI and native **Model Context Protocol (MCP)** server for compiling modular Markdown manuscripts into publication-ready **PDF (Typst)** and **Microsoft Word (Pandoc + OpenXML DOCX)** from a single source of truth.
 
-## Mulai cepat
+Built for researchers, graduate students, engineers, and AI coding agents across **Linux, macOS, and Windows**.
 
-Pasang [Node.js 18+](https://nodejs.org/), Pandoc, Typst, dan ImageMagick. Di Linux, dependensi juga tersedia melalui Nix flake proyek ini.
+## Highlights
+
+- **Dual-Engine Parity**: Compile `Document.pdf` (Typst 0.15+) and `Document.docx` (Pandoc 3.7+ + Lua filter + `ElementTree` OpenXML post-processor) with synchronized margins, dual Roman/Arabic page numbering, and automated TOC/LOF/LOT handling.
+- **Multi-Language Output (`en` + `id`)**: English defaults (`locales/doc/en.yml`) with full Indonesian regional support (`locales/doc/id.yml`), automatically inherited by institutional presets or overridden via `lang` in `metadata.yml`.
+- **18 Built-In Presets**: 5 global English presets (`standard`, `academic-standard`, `thesis`, `ieee-paper`, `apa7-paper`) plus 13 Indonesian university & journal presets (`ui-skripsi`, `itb-ta`, `ugm-skripsi`, `its-skripsi`, `ipb-ppki`, `jurnal-uajy`, and more).
+- **Thin Workspaces + `--eject-template`**: `nyerast init` scaffolds only your content (`metadata.yml`, `cover.md`, `chapters/`, `references.bib`); customize layout internals only when you opt in via `--eject-template`.
+- **Academic Quality Tooling**: Built-in `doctor`, Crossref DOI citation verification (`citations verify`), writing-pattern heuristic audit (`audit`), statistics (`stats`), document ingestion (`import`), and PDF guideline scanner (`preset scan`).
+- **Native MCP Server & Humanizer Prompt Engine**: 9 MCP tools (`nyerast_*`) plus a 4-pass Humanizer anti-AI-slop authoring protocol in [docs/prompt.md](docs/prompt.md).
+
+## Quickstart
+
+Install [Node.js 18+](https://nodejs.org/), Pandoc 3.7+, Typst 0.15+, Python 3, and ImageMagick (or use `nix develop` / `nyerast setup`):
 
 ```sh
-npm install -g laporan-generator
-laporan init skripsi-saya --preset standard
-cd skripsi-saya
-laporan build
+npm install -g nyerast
+nyerast init my-thesis --preset thesis
+cd my-thesis
+nyerast doctor
+nyerast build
 ```
 
-`laporan build` menghasilkan `Laporan.pdf` dan `Laporan.docx`. Untuk menjalankan tanpa instalasi global, gunakan `npx laporan-generator`.
+`nyerast build` produces `Document.pdf` and `Document.docx` (customizable via `output_name` in `metadata.yml`). To run without global installation, use `npx nyerast`.
 
-## Perintah utama
+## Core Commands
 
-| Perintah | Fungsi |
-| --- | --- |
-| `laporan init <folder>` | Buat proyek dokumen |
-| `laporan build` | Buat PDF dan DOCX |
-| `laporan preset list` | Lihat preset yang tersedia |
-| `laporan doctor` | Periksa struktur, gambar, dan sitasi |
-| `laporan import <file>` | Ekstrak materi dokumen ke Markdown |
-| `laporan help` | Lihat seluruh perintah |
+| Command | Purpose |
+| :--- | :--- |
+| `nyerast init <dir> [--preset <id>]` | Scaffold a thin academic document workspace (`--eject-template` to copy layout templates locally) |
+| `nyerast build [dir]` | Compile both `Document.pdf` (Typst) and `Document.docx` (OpenXML) |
+| `nyerast preset list \| show \| apply \| diff \| scan` | Inspect, apply, compare, or extract formatting presets from a guideline PDF |
+| `nyerast doctor [dir]` | Check dependencies, Markdown syntax, local images, and citation keys |
+| `nyerast citations verify` | Verify DOI reachability and metadata against Crossref (`--offline` for air-gapped checks) |
+| `nyerast audit [dir] [--strict]` | Analyze writing-pattern heuristics (sentence variance & clichés; not an AI detector) |
+| `nyerast import <file>` | Convert DOCX/TXT/MD natively, or PDF/PPTX/XLSX with `pip install markitdown` |
+| `nyerast stats [dir]` | Compute word count, chapters, tables, equations, citations, and estimated pages |
+| `nyerast sync-hosts` | Register Nyerast MCP server & agent skills in Antigravity, Claude Code, Codex CLI, OpenCode, Kiro, Grok |
+| `nyerast help` | Show all CLI commands and options |
 
-Gunakan `laporan init skripsi-saya --preset ui-skripsi` untuk memilih preset saat membuat proyek. Preset kampus adalah konfigurasi awal; cocokkan hasilnya dengan pedoman fakultas atau program studi terbaru.
-
-## Nix
+## Nix Development Shell
 
 ```sh
 nix develop
-./laporan build templates/default
+node bin/nyerast.js build templates/default
 ```
 
-## Integrasi MCP
+## MCP Integration
 
-Tambahkan server berikut ke konfigurasi MCP host yang digunakan:
+Auto-register detected AI hosts (**Antigravity**, **Claude Code**, **Codex CLI**, **OpenCode**, **Kiro**, **Grok**) with `npx nyerast sync-hosts`, or add Nyerast manually to your MCP client configuration (supports MCP `initialize` protocol versions `2024-11-05`, `2025-03-26`, and `2025-06-18` with automatic fallback to `2024-11-05`):
 
 ```json
 {
   "mcpServers": {
-    "laporan": {
+    "nyerast": {
       "command": "npx",
-      "args": ["-y", "laporan-generator", "mcp"]
+      "args": ["-y", "nyerast", "mcp"]
     }
   }
 }
 ```
 
-## Dokumentasi
+For **OpenAI Codex CLI** (`~/.codex/config.toml`), `npx nyerast sync-hosts` automatically writes the `[mcp_servers.nyerast]` block and installs the skill to `~/.codex/skills/nyerast/`:
 
-- [Panduan memulai](GETTING-STARTED.md)
-- [Panduan preset dan sumbernya](docs/campus-guide.md) · [cakupan dan status verifikasi](docs/preset-sources.md)
-- [Skema metadata](docs/metadata-schema.md) · [panduan template](docs/template-guide.md)
-- [Panduan prompt AI](docs/prompt.md) · [Matriks pengujian](docs/testing-matrix.md)
-- [Pemecahan masalah](docs/troubleshooting.md) · [catatan rilis](CHANGELOG.md)
-- [Rilis ke npm](docs/npm-publishing.md)
-- [Kontribusi](CONTRIBUTING.md)
+```toml
+[mcp_servers.nyerast]
+command = "npx"
+args = ["-y", "nyerast", "mcp"]
+```
 
-## Lisensi
+## Documentation
+
+- [Getting Started](docs/getting-started.md)
+- [Preset Guide](docs/preset-guide.md) · [Preset Sources & Verification Ledger](docs/preset-sources.md) · [Preset Schema](docs/preset-schema.md)
+- [Metadata Schema](docs/metadata-schema.md) · [Template & Localization Guide](docs/template-guide.md)
+- [AI Authoring & Humanizer Prompt](docs/prompt.md) · [Markdown Syntax Cheatsheet](docs/syntax-cheatsheet.md)
+- [Cross-Platform Testing Matrix](docs/testing-matrix.md) · [Troubleshooting](docs/troubleshooting.md)
+- [Migrating from `laporan-generator`](docs/migrations/from-laporan-generator.md) · [Changelog](CHANGELOG.md)
+- [npm Publishing](docs/npm-publishing.md) · [Contributing](CONTRIBUTING.md)
+
+## License
 
 [MIT](LICENSE) © Mu'adz Hudzaifah

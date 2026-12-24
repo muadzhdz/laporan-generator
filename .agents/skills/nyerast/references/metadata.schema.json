@@ -1,0 +1,249 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/muadzhdz/nyerast/main/docs/metadata.schema.json",
+  "title": "Nyerast Metadata Schema",
+  "description": "JSON Schema for validating and autocompleting metadata.yml in Nyerast (v0.1.0)",
+  "type": "object",
+  "required": [
+    "title",
+    "author",
+    "institution",
+    "year"
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Primary title of the thesis, report, or journal manuscript"
+    },
+    "subtitle": {
+      "type": "string",
+      "description": "Optional subtitle or document classification"
+    },
+    "author": {
+      "type": "array",
+      "description": "List of document authors",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Author full name"
+          },
+          "nim": {
+            "type": "string",
+            "description": "Student or researcher identification number (optional)"
+          },
+          "affiliation": {
+            "type": "string",
+            "description": "Institutional or departmental affiliation (recommended for journal papers)"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Author email address (rendered in journal headers)"
+          }
+        }
+      }
+    },
+    "lecturer": {
+      "type": "string",
+      "description": "Supervisor, advisor, or course instructor name with academic titles"
+    },
+    "lecturer_label": {
+      "type": "string",
+      "default": "Supervisor:",
+      "description": "Label rendered above the supervisor or instructor name on the cover page"
+    },
+    "course": {
+      "type": "string",
+      "description": "Course name, degree program deliverable, or project track"
+    },
+    "institution": {
+      "type": "string",
+      "description": "University, institute, research laboratory, or organization name"
+    },
+    "faculty": {
+      "type": "string",
+      "description": "Faculty, school, or college name"
+    },
+    "department": {
+      "type": "string",
+      "description": "Department or study program name"
+    },
+    "city": {
+      "type": "string",
+      "description": "Institution city (used on cover and approval sheet)"
+    },
+    "year": {
+      "type": "string",
+      "description": "Publication or academic year (e.g., 2026 or 2025/2026)"
+    },
+    "date": {
+      "type": "string",
+      "description": "Submission month and year (e.g., August 2026)"
+    },
+    "preset": {
+      "type": "string",
+      "default": "standard",
+      "enum": [
+        "standard",
+        "academic-standard",
+        "thesis",
+        "ieee-paper",
+        "apa7-paper",
+        "skripsi-4433",
+        "ui-skripsi",
+        "itb-ta",
+        "ugm-skripsi",
+        "its-skripsi",
+        "unpad-skripsi",
+        "ub-skripsi",
+        "undip-skripsi",
+        "unair-skripsi",
+        "ipb-ppki",
+        "telkom-ta",
+        "jurnal-uajy",
+        "jurnal-standar"
+      ],
+      "description": "Formatting preset ID from presets/*.yml"
+    },
+    "doc_type": {
+      "type": "string",
+      "default": "thesis",
+      "enum": [
+        "thesis",
+        "journal"
+      ],
+      "description": "Document layout mode: thesis (separate cover, preface, TOC) or journal (page-1 article header without cover/TOC)"
+    },
+    "citation_style": {
+      "type": "string",
+      "default": "apa",
+      "enum": [
+        "apa",
+        "ieee"
+      ],
+      "description": "Primary citation style (apa or ieee)"
+    },
+    "csl": {
+      "type": "string",
+      "default": "apa.csl",
+      "enum": [
+        "apa.csl",
+        "ieee.csl"
+      ],
+      "description": "CSL stylesheet filename for Pandoc citeproc"
+    },
+    "lang": {
+      "type": "string",
+      "default": "en",
+      "enum": [
+        "en",
+        "id"
+      ],
+      "description": "Document output language (en for English default, id for Indonesian regional formatting)"
+    },
+    "output_name": {
+      "type": "string",
+      "default": "Document",
+      "description": "Safe output basename without path separators or extension (defaults to Document)"
+    },
+    "list_of_figures": {
+      "type": "boolean",
+      "default": false,
+      "description": "Enable List of Figures page in front-matter (takes precedence over daftar_gambar)"
+    },
+    "list_of_tables": {
+      "type": "boolean",
+      "default": false,
+      "description": "Enable List of Tables page in front-matter (takes precedence over daftar_tabel)"
+    },
+    "daftar_gambar": {
+      "type": "boolean",
+      "default": false,
+      "description": "Legacy alias for list_of_figures"
+    },
+    "daftar_tabel": {
+      "type": "boolean",
+      "default": false,
+      "description": "Legacy alias for list_of_tables"
+    },
+    "abstract_id": {
+      "type": "string",
+      "description": "Indonesian abstract text (optional)"
+    },
+    "keywords_id": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Indonesian keyword list"
+    },
+    "abstract_en": {
+      "type": "string",
+      "description": "English abstract text (optional)"
+    },
+    "keywords_en": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "English keyword list"
+    },
+    "approval": {
+      "type": "object",
+      "description": "Opt-in Approval Sheet configuration",
+      "properties": {
+        "city": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "supervisors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "role"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "nip": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "dean": {
+          "type": "object",
+          "required": [
+            "name",
+            "role"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "nip": {
+              "type": "string"
+            },
+            "role": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

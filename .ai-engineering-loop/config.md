@@ -2,26 +2,15 @@
 
 ## Metadata
 - **project_name**: "laporan-generator"
-- **project_profile**: "library" # npm-distributed CLI package with a public command interface
+- **project_profile**: "library" # Archetype from profiles/library.md
 - **languages**:
-  - JavaScript (Node.js)
-  - Python
-  - Bash
-  - PowerShell
-  - Typst
-  - Lua
+  - JavaScript
 - **frameworks**:
-  - Node.js standard library
+  - Standard
 - **package_manager**: "npm"
 - **default_base_branch**: "main"
 
-## Project Shape
-- **product_type**: Open-source command-line document generator distributed through npm.
-- **primary_outputs**: Academic documents in PDF (Typst) and DOCX (Pandoc/OpenXML).
-- **optional_integrations**: MCP server, AI-agent skill resources, and Nix development shell.
-- **compatibility**: Node.js 18+; Bash on Linux/macOS; PowerShell on Windows.
-
 ## Observed Evidence
 - Manifest: package.json
-- Profile: library (CLI package; not a web/server framework)
+- Profile: library (no web or server framework found; package has a bin, so it is a CLI); edit config.md if this is a service
 - Adapter: github (remote origin host github.com)

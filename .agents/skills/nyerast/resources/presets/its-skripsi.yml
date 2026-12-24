@@ -1,0 +1,27 @@
+# Preset: Institut Teknologi Sepuluh Nopember (ITS)
+preset_id: "its-skripsi"
+name: "Institut Teknologi Sepuluh Nopember (ITS)"
+description: "Preset awal untuk tugas akhir ITS; cocokkan nilai format dengan pedoman dan template yang berlaku."
+lang: "id"
+
+# Margin halaman pada konfigurasi preset ini
+margin_top: 3cm
+margin_bottom: 2.5cm
+margin_left: 3cm
+margin_right: 2cm
+
+# Tipografi
+font_family: "Libertinus Serif"
+font_size: 12pt
+line_spacing: 0.75em
+first_line_indent: 1.25cm
+
+# Penomoran Heading
+heading_chapter_prefix: "BAB "
+heading_chapter_num_format: "roman"
+heading_sub_dot: true
+heading_subsub_dot: false
+
+# Pengaturan Cover
+cover_show_lecturer: true
+cover_logo_width: 4.2cm

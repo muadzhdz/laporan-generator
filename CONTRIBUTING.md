@@ -1,77 +1,68 @@
-# Panduan Berkontribusi (CONTRIBUTING)
+# Contributing to Nyerast
 
-Terima kasih telah tertarik untuk berkontribusi pada **Laporan Generator**! Project ini bersifat open-source dan sangat menyambut kontribusi dari komunitas, baik berupa perbaikan bug, penambahan fitur, penyempurnaan dokumentasi, maupun pembuatan template kampus baru.
-
----
-
-## Alur Kontribusi Cepat
-
-1. **Fork Repositori** ini ke akun GitHub Anda.
-2. **Clone** hasil fork ke komputer lokal Anda:
-   ```bash
-   git clone https://github.com/username-anda/laporan-generator.git
-   cd laporan-generator/
-   ```
-3. **Buat Branch Baru** untuk fitur atau perbaikan Anda:
-   ```bash
-   git checkout -b feature/nama-fitur-anda
-   ```
-4. **Setup Environment & Git Hooks**:
-   ```bash
-   make init
-   ```
-5. **Lakukan Perubahan** dan pastikan seluruh test suite lulus:
-   ```bash
-   make test
-   ```
-6. **Commit & Push** ke repositori fork Anda:
-   ```bash
-   git commit -m "feat: tambahkan fitur X"
-   git push origin feature/nama-fitur-anda
-   ```
-7. **Buat Pull Request (PR)** melalui interface GitHub.
+Thank you for contributing to **Nyerast**. We welcome bug fixes, global or institutional presets, locale packs, documentation improvements, and compilation-engine enhancements.
 
 ---
 
-## Jenis Kontribusi yang Kami Terima
+## Quick Contribution Workflow
 
-### 1. Preset Kampus / Institusi Baru
-Kami menyambut kontribusi preset format kampus dan jurnal. Cantumkan sumber pedoman, unit akademik yang dicakup, tahun terbit, dan tanggal verifikasi; jangan menyatakan preset resmi atau berlaku universal tanpa bukti. Tambahkan berkas ke `presets/<preset-id>.yml`, ikuti [spesifikasi preset](docs/preset-schema.md), dan lengkapi [register sumber dan cakupan](docs/preset-sources.md).
-
-Sebelum membuka pull request, jalankan pemeriksaan yang sesuai dengan platform Anda dan sertakan hasilnya. Ikuti [matriks verifikasi lintas platform](docs/testing-matrix.md); job CI macOS dan Windows wajib hijau sebelum perubahan dinyatakan siap.
-
-### 2. Perbaikan Skrip & Automation
-Memperbaiki efisiensi `build.sh`, meningkatkan penanganan kesalahan, atau menambah pengujian baru pada `test.sh`.
-
-### 3. Penyempurnaan AI Prompt
-Meningkatkan instruksi pada `docs/prompt.md` agar AI Agent dapat menghasilkan laporan yang lebih presisi dan kaya akan analisis.
-
----
-
-## Standar Pengujian Sebelum Submit PR
-
-Sebelum membuat Pull Request, Anda **wajib** memastikan pengujian lokal lulus 100%:
-
-```bash
-make test
-```
-
-`test.sh` akan memverifikasi 30 kategori tes (137+ assertions), termasuk:
-- Ketersediaan sintaks dan file wajib
-- Validasi metadata dan BibTeX
-- Penomoran heading dan multi-engine Typst/DOCX
-- Pengujian kompilasi PDF dan ekstraksi teks (`pdftotext`)
-- Pengecekan kebersihan dari karakter ilegal (box-drawing)
-- Validasi skema preset kampus dan scanner PDF
-- Audit heuristik pola tulisan (`scripts/audit-forensics.py`)
-- Verifikasi keaslian DOI sitasi (`scripts/verify-citations.py`)
-- Pengujian preset artikel jurnal UAJY & IEEE CSL
-- Validasi JSON Schema metadata, tab completions terminal, dan suite kompilasi contoh riil (`examples/build_examples.sh`)
+1. **Fork** the repository on GitHub and clone your fork locally:
+   ```sh
+   git clone https://github.com/<your-username>/nyerast.git
+   cd nyerast
+   ```
+2. **Create a feature branch**:
+   ```sh
+   git checkout -b feat/your-feature-name
+   ```
+3. **Edit canonical source files only** (`lib/`, `bin/`, `scripts/`, `presets/`, `locales/`, `templates/default/`, `docs/`). Never edit generated mirrors inside `.agents/skills/nyerast/` directly.
+4. **Synchronize internal agent resources** after modifying canonical docs, scripts, presets, locales, or templates:
+   ```sh
+   node -e "require('./lib/sync-hosts').syncInternalResources(process.cwd())"
+   ```
+5. **Run the verification suite** and confirm 100% pass before opening a Pull Request:
+   ```sh
+   python3 scripts/test_scripts.py
+   python3 scripts/validate-preset.py --all
+   node tests/test_engine.js
+   nix develop --command bash -lc './tests/test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'
+   npm pack --dry-run
+   ```
+6. **Commit and open a Pull Request** targeting `main`. Do not include personal coursework or private thesis drafts in upstream PRs.
 
 ---
 
-## Pedoman Kode (Coding Standards)
+## Architectural Invariants (Mandatory)
 
-- **Bash Script**: Ikuti praktik terbaik ShellCheck. Gunakan pengurutan variabel bertanda kutip dan penanganan error `set -e`.
-- **Typst Template & Lua Filter**: Ikuti kaidah sintaks Typst modern (kompatibel Typst 0.15+) dan pandoc Lua filter standards.
-- **Markdown Document**: Gunakan heading standar (`#`, `##`, `###`) dan sintaks sitasi Pandoc `[@citekey]`.
+Review [AGENTS.md](AGENTS.md) before modifying code:
+
+1. **Single Source of Truth**: Keep canonical code, templates, locales, presets, and docs at root paths and mirror them with `syncInternalResources`.
+2. **Zero Runtime Dependencies**: Keep `package.json` free of external runtime npm packages; rely strictly on Node.js 18+ and Python 3 standard libraries.
+3. **Cross-Platform Parity**: Keep all build, preset, clean, view, and watch orchestration inside `lib/*.js` so Linux, macOS, and Windows execute identical pipelines.
+4. **MCP Security Boundaries**: Every tool in `lib/mcp.js` must enforce `resolveWithinDirectory`, subprocess timeouts, output caps, safe `output_name` validation, and explicit `cwd`.
+5. **OOXML AST Discipline**: Perform DOCX XML mutations in `scripts/finalize-docx.py` via `xml.etree.ElementTree` — never `re.sub` XML rewriting — preserving all root `xmlns:*` declarations and `mc:Ignorable`.
+
+---
+
+## Common Contribution Types
+
+### 1. Adding or Auditing an Academic Preset
+- Add `presets/<preset-id>.yml` following [docs/preset-schema.md](docs/preset-schema.md), setting `lang: "en"` or `lang: "id"` explicitly.
+- Add the new preset ID to `docs/metadata.schema.json` (`properties.preset.enum`), [docs/preset-guide.md](docs/preset-guide.md), and [docs/preset-sources.md](docs/preset-sources.md).
+- Cite the official guideline URL, academic unit scope, and verification date. Do not claim official endorsement without verifiable primary documentation.
+- Validate with `python3 scripts/validate-preset.py --all` and add a regression test in `scripts/test_scripts.py`.
+
+### 2. Adding a Document Locale (`locales/doc/<lang>.yml`)
+- Copy `locales/doc/en.yml` to `locales/doc/<code>.yml`, translate all 18 label keys, register the code in `lib/build.js` allowlist + `docs/metadata.schema.json` + `scripts/validate-preset.py`, and add engine tests verifying PDF and DOCX output labels.
+
+### 3. Improving Documentation & AI Authoring Rules
+- Keep all canonical documentation in clear, concise, slop-free English (see [docs/prompt.md](docs/prompt.md)).
+- Run `syncInternalResources` after editing any file under `docs/`.
+
+---
+
+## Verification Standards
+
+All Pull Requests must satisfy the [Cross-Platform Testing Matrix](docs/testing-matrix.md):
+- Linux full test suite (`./tests/test.sh`), Python unit tests (`scripts/test_scripts.py`), Node engine tests (`tests/test_engine.js`), MCP integration tests (`tests/test_mcp.js`), and all 5 example builds (`examples/build_examples.sh`).
+- Windows PowerShell parity job and macOS hosted runner job passing in GitHub Actions.

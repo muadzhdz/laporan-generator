@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""report-stats.py: Menghitung statistik komprehensif dokumen laporan akademik."""
+"""report-stats.py: Compute comprehensive academic document metrics for Nyerast."""
 
 import glob
 import json
@@ -63,6 +63,10 @@ def strip_fenced_code_blocks(text):
     return "".join(kept_lines)
 
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from output_name import resolve_output_name
+
+
 def count_file_stats(filepath):
     with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
         content = f.read()
@@ -104,21 +108,28 @@ def main():
     target_dir = os.getcwd()
     if pos_args:
         target_dir = os.path.abspath(pos_args[0])
-    
+        if not os.path.isdir(target_dir):
+            if json_mode:
+                print(json.dumps({"error": f"Directory not found: {target_dir}"}))
+            else:
+                print(f"[ERROR] Directory not found: {target_dir}", file=sys.stderr)
+            sys.exit(1)
+
     if not (os.path.isfile(os.path.join(target_dir, "metadata.yml")) or os.path.isdir(os.path.join(target_dir, "chapters"))):
         tpl_dir = os.path.join(target_dir, "templates", "default")
         pkg_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         pkg_tpl = os.path.join(pkg_root, "templates", "default")
         if os.path.isfile(os.path.join(tpl_dir, "metadata.yml")):
             target_dir = tpl_dir
-        elif os.path.isfile(os.path.join(pkg_tpl, "metadata.yml")):
-            target_dir = pkg_tpl
-        elif os.path.isfile(os.path.join(pkg_root, "metadata.yml")):
-            target_dir = pkg_root
+        elif not pos_args:
+            if os.path.isfile(os.path.join(pkg_tpl, "metadata.yml")):
+                target_dir = pkg_tpl
+            elif os.path.isfile(os.path.join(pkg_root, "metadata.yml")):
+                target_dir = pkg_root
 
     os.chdir(target_dir)
 
-    title = "Laporan Akademik"
+    title = "Academic Document"
     preset = "standard"
 
     if os.path.isfile("metadata.yml"):
@@ -161,25 +172,39 @@ def main():
     bib_count = 0
     if os.path.isfile("references.bib"):
         with open("references.bib", "r", encoding="utf-8") as f:
-            bib_count = len(re.findall(r"@\w+\s*\{", f.read()))
+            bib_count = sum(
+                1
+                for entry_type in re.findall(r"@([a-zA-Z]+)\s*\{", f.read())
+                if entry_type.lower() not in {"comment", "preamble", "string"}
+            )
 
     est_pages = max(1, round(total_words / 280))
     read_mins = max(1, round(total_words / 200))
 
+    try:
+        output_name = resolve_output_name(os.getcwd())
+    except ValueError as err:
+        print(f"[ERROR] {err}", file=sys.stderr)
+        sys.exit(1)
+
+    pdf_filename = f"{output_name}.pdf"
+    docx_filename = f"{output_name}.docx"
+
     pdf_size = "-"
-    if os.path.isfile("Laporan.pdf"):
-        sz = os.path.getsize("Laporan.pdf")
+    if os.path.isfile(pdf_filename):
+        sz = os.path.getsize(pdf_filename)
         pdf_size = f"{sz / 1024:.1f} KB"
 
     docx_size = "-"
-    if os.path.isfile("Laporan.docx"):
-        sz = os.path.getsize("Laporan.docx")
+    if os.path.isfile(docx_filename):
+        sz = os.path.getsize(docx_filename)
         docx_size = f"{sz / 1024:.1f} KB"
 
     if json_mode:
         result = {
             "title": title,
             "preset": preset,
+            "output_name": output_name,
             "target_dir": os.getcwd(),
             "chapters_count": len(chapter_files),
             "total_words": total_words,
@@ -211,37 +236,37 @@ def main():
 
     print(f"{CYAN}{BOLD}")
     print("  ========================================================")
-    print("                 LAPORAN GENERATOR - STATISTIK DOKUMEN    ")
+    print("                 NYERAST - DOCUMENT STATISTICS            ")
     print("  ========================================================")
     print(f"{NC}")
-    print(f"  {BOLD}Judul Laporan    :{NC} {title}")
-    print(f"  {BOLD}Preset Aktif     :{NC} {preset}")
-    print(f"  {BOLD}Total Berkas Bab :{NC} {len(chapter_files)} berkas")
+    print(f"  {BOLD}Document Title   :{NC} {title}")
+    print(f"  {BOLD}Active Preset    :{NC} {preset}")
+    print(f"  {BOLD}Chapter Files    :{NC} {len(chapter_files)} files")
     print("")
-    print(f"  {BLUE}{BOLD}[Metrik Konten]{NC}")
-    print(f"  * Total Kata            : {GREEN}{BOLD}{total_words:,}{NC} kata")
-    print(f"  * Total Karakter        : {total_chars:,} karakter")
-    print(f"  * Estimasi Halaman      : {CYAN}{BOLD}~{est_pages}{NC} halaman (standar A4 1.5 spasi)")
-    print(f"  * Estimasi Durasi Baca  : ~{read_mins} menit")
+    print(f"  {BLUE}{BOLD}[Content Metrics]{NC}")
+    print(f"  * Total Words           : {GREEN}{BOLD}{total_words:,}{NC} words")
+    print(f"  * Total Characters      : {total_chars:,} characters")
+    print(f"  * Estimated Pages       : {CYAN}{BOLD}~{est_pages}{NC} pages (A4 1.5 spacing)")
+    print(f"  * Estimated Read Time   : ~{read_mins} minutes")
     print("")
-    print(f"  {BLUE}{BOLD}[Struktur & Elemen Akademik]{NC}")
-    print(f"  * Bab Utama (Heading 1) : {total_h1}")
-    print(f"  * Sub-Bab (Heading 2)   : {total_h2}")
-    print(f"  * Sub-Sub-Bab (Heading 3): {total_h3}")
-    print(f"  * Gambar / Diagram      : {total_images}")
-    print(f"  * Tabel Terdeteksi      : {total_tables}")
-    print(f"  * Persamaan Matematika  : {total_equations}")
-    print(f"  * Sitasi Digunakan      : {len(all_citations)} sitasi unik")
-    print(f"  * Entri Daftar Pustaka  : {bib_count} referensi di .bib")
+    print(f"  {BLUE}{BOLD}[Structure & Academic Elements]{NC}")
+    print(f"  * Chapters (Heading 1)  : {total_h1}")
+    print(f"  * Sections (Heading 2)  : {total_h2}")
+    print(f"  * Subsections (H3)      : {total_h3}")
+    print(f"  * Figures / Images      : {total_images}")
+    print(f"  * Tables Detected       : {total_tables}")
+    print(f"  * Math Equations        : {total_equations}")
+    print(f"  * Unique Citations      : {len(all_citations)} cited keys")
+    print(f"  * Bibliography Entries  : {bib_count} entries in .bib")
     print("")
-    print(f"  {BLUE}{BOLD}[Ukuran Berkas Terkompilasi]{NC}")
-    print(f"  * Laporan.pdf           : {pdf_size}")
-    print(f"  * Laporan.docx          : {docx_size}")
+    print(f"  {BLUE}{BOLD}[Compiled Artifacts]{NC}")
+    print(f"  * {pdf_filename:<21} : {pdf_size}")
+    print(f"  * {docx_filename:<21} : {docx_size}")
     print("")
-    print(f"  {BLUE}{BOLD}[Rincian Kata per Berkas]{NC}")
+    print(f"  {BLUE}{BOLD}[Word Count by File]{NC}")
     for fname, cnt in file_breakdown:
         bar = "■" * max(1, min(25, cnt // 100))
-        print(f"  {fname:<28} : {cnt:>5} kata {CYAN}{bar}{NC}")
+        print(f"  {fname:<28} : {cnt:>5} words {CYAN}{bar}{NC}")
     print("  ========================================================")
 
 

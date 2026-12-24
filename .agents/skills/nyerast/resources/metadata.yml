@@ -1,0 +1,35 @@
+---
+title: "Automated Academic Document Compilation Using Pandoc, Typst, and Markdown"
+subtitle: "Multi-Engine Architecture and Publishing Pipeline Documentation"
+lang: "en"
+author:
+  - name: "Author One"
+    nim: "101234567"
+  - name: "Author Two"
+    nim: "101234568"
+  - name: "Author Three"
+    nim: "101234569"
+lecturer: "Dr. Jane Supervisor, M.Sc."
+# Optional override (defaults to localized label from locales/doc/<lang>.yml):
+# lecturer_label: "Supervisor:"
+course: "Software Engineering Project"
+institution: "Example University"
+faculty: "Department of Computer Science"
+year: "2026/2027"
+date: "August 2026"
+list_of_figures: false
+list_of_tables: false
+# Optional front-matter components (uncomment if needed):
+# output_name: "Document"
+# abstract_en: |
+#   Summary or abstract of the manuscript in English...
+# keywords_en:
+#   - Keyword 1
+#   - Keyword 2
+# abstract_id: |
+#   Ringkasan atau abstrak dokumen dalam Bahasa Indonesia...
+# keywords_id:
+#   - Kata Kunci 1
+#   - Kata Kunci 2
+preset: "standard"
+...

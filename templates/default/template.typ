@@ -1,27 +1,46 @@
+#let content-to-str(it) = {
+  if type(it) == str {
+    it
+  } else if it == none {
+    ""
+  } else if it.has("text") {
+    it.text
+  } else if it.has("children") {
+    it.children.map(content-to-str).join()
+  } else if it.has("body") {
+    content-to-str(it.body)
+  } else if it == [ ] or it.func() == linebreak or it.func() == parbreak {
+    " "
+  } else if it.func() == smartquote {
+    if it.double { "\"" } else { "'" }
+  } else {
+    ""
+  }
+}
+
 #set document(
-  title: "$title$",
-  author: ($for(author)$"$author.name$"$sep$,$endfor$),
+  title: content-to-str([$title$]),
+  author: ($for(author)$content-to-str([$author.name$]),$endfor$),
 )
 
-$if(margin_top)$
-#let doc-margin = (
-  top: $margin_top$,
-  bottom: $margin_bottom$,
-  left: $margin_left$,
-  right: $margin_right$,
-)
-$else$
-#let doc-margin = if "$margin_preset$" == "skripsi-4433" or "$margin_preset$" == "4-4-3-3" {
+#let default-doc-margin = if "$margin_preset$" == "skripsi-4433" or "$margin_preset$" == "4-4-3-3" {
   (top: 4cm, bottom: 3cm, left: 4cm, right: 3cm)
 } else {
   (top: 2cm, bottom: 3cm, left: 2.5cm, right: 2.5cm)
 }
-$endif$
+#let doc-margin = (
+  top: $if(margin_top)$$margin_top$$else$default-doc-margin.top$endif$,
+  bottom: $if(margin_bottom)$$margin_bottom$$else$default-doc-margin.bottom$endif$,
+  left: $if(margin_left)$$margin_left$$else$default-doc-margin.left$endif$,
+  right: $if(margin_right)$$margin_right$$else$default-doc-margin.right$endif$,
+)
+
+#let is-journal = ("$doc_type$" == "journal" or "$is_journal$" == "true" or "$cover_show$" == "false")
 
 #set page(
   paper: "a4",
   margin: doc-margin,
-  numbering: none,
+  numbering: if is-journal { "1" } else { "i" },
 )
 
 $if(font_family)$
@@ -37,8 +56,7 @@ $else$
 $endif$
 #show bibliography: set par(hanging-indent: $if(first_line_indent)$$first_line_indent$$else$1.25cm$endif$, first-line-indent: 0cm)
 
-#let is-journal = ("$doc_type$" == "journal" or "$is_journal$" == "true" or "$cover_show$" == "false")
-#let raw-prefix = if is-journal { "" } else { "$if(heading_chapter_prefix)$$heading_chapter_prefix$$else$BAB $endif$" }
+#let raw-prefix = if is-journal { "" } else { "$if(has_explicit_chapter_prefix)$$resolved_chapter_prefix$$else$$if(heading_chapter_prefix)$$heading_chapter_prefix$$else$$if(default_chapter_prefix)$$default_chapter_prefix$$else$CHAPTER $endif$$endif$$endif$" }
 #let chapter-prefix = if raw-prefix == "" {
   ""
 } else if raw-prefix.ends-with(" ") {
@@ -70,7 +88,7 @@ $endif$
 })
 
 #show figure.where(kind: image): set figure(
-  supplement: [Gambar],
+  supplement: [$if(figure_supplement)$$figure_supplement$$else$Figure$endif$],
   numbering: it => {
     let ch = counter(heading).get().at(0, default: 1)
     str(ch) + "." + str(it)
@@ -78,7 +96,7 @@ $endif$
 )
 
 #show figure.where(kind: table): set figure(
-  supplement: [Tabel],
+  supplement: [$if(table_supplement)$$table_supplement$$else$Table$endif$],
   numbering: it => {
     let ch = counter(heading).get().at(0, default: 1)
     str(ch) + "." + str(it)
@@ -86,7 +104,7 @@ $endif$
 )
 
 #show figure.where(kind: raw): set figure(
-  supplement: [Listing],
+  supplement: [$if(listing_supplement)$$listing_supplement$$else$Listing$endif$],
   numbering: it => {
     let ch = counter(heading).get().at(0, default: 1)
     str(ch) + "." + str(it)
@@ -105,6 +123,9 @@ $endif$
     #block(inset: (bottom: 0.3em))[
       #set text(size: 11pt, weight: "bold")
       #set par(first-line-indent: 0cm)
+      #if it.numbering != none [
+        #(counter(heading).display(it.numbering) + ". ")
+      ]
       #it.body
     ]
   ] else [
@@ -135,16 +156,16 @@ $endif$
 
 #show heading.where(level: 2): it => {
   block(above: 1.0em, below: 0.5em)[
-    #text(size: 12pt, weight: "bold")[#it]
+    #text(size: if is-journal { 10.5pt } else { 12pt }, weight: "bold")[#it]
   ]
-  par(leading: 0.75em)[]
+  par[]
 }
 
 #show heading.where(level: 3): it => {
   block(above: 0.8em, below: 0.4em)[
-    #text(size: 12pt, weight: "bold")[#it]
+    #text(size: if is-journal { 10pt } else { 12pt }, weight: "bold")[#it]
   ]
-  par(leading: 0.75em)[]
+  par[]
 }
 
 #show figure: it => it + par[]
@@ -179,7 +200,6 @@ $endif$
 }
 
 #show outline.entry.where(level: 1): set text(weight: "bold")
-#set par(leading: 0.75em)
 
 #let balance-split(title, k) = {
   let words = title.split(" ")
@@ -224,7 +244,7 @@ $endif$
 }
 
 #let title-lines = layout(size => {
-  let t = upper("$title$".replace("\n", " ").replace("\r", " "))
+  let t = upper(content-to-str([$title$]).replace("\n", " ").replace("\r", " "))
   let lines = if measure(text(t, size: 14pt, weight: "bold")).width <= size.width {
     (t,)
   } else {
@@ -253,14 +273,8 @@ $endif$
 #show figure.where(kind: table): set block(breakable: true)
 
 #set figure.caption(position: bottom)
-#show raw.where(block: true): set text(font: "DejaVu Sans Mono", size: 9pt)
-
-#let is-journal = ("$doc_type$" == "journal" or "$is_journal$" == "true" or "$cover_show$" == "false")
 
 #if is-journal [
-  #set page(numbering: "1")
-  #counter(page).update(1)
-
   #v(0.4cm)
   #align(center)[
     #text(size: 14pt, weight: "bold")[#title-lines]
@@ -268,6 +282,17 @@ $endif$
     #text(size: 11pt, weight: "bold")[
       $for(author)$$author.name$$sep$, $endfor$
     ]
+    $if(author)$
+    $for(author)$
+    $if(author.affiliation)$
+    #v(0.1cm)
+    #text(size: 9.5pt)[$author.affiliation$$if(author.email)$ · #text(font: "DejaVu Sans Mono", size: 8.5pt)[$author.email$]$endif$]
+    $elseif(author.email)$
+    #v(0.1cm)
+    #text(size: 8.5pt, font: "DejaVu Sans Mono")[$author.email$]
+    $endif$
+    $endfor$
+    $endif$
     $if(institution)$
     #v(0.15cm)
     #text(size: 10pt)[$institution$]
@@ -311,6 +336,7 @@ $endif$
   #v(0.5cm)
   $endif$
 ] else [
+#page(numbering: none)[
 #v(1cm)
 #align(center)[
   #text(size: 14pt, weight: "bold")[#title-lines]
@@ -318,7 +344,7 @@ $endif$
 $if(subtitle)$
 #v(0.3cm)
 #align(center)[
-  #text(size: 14pt, weight: "bold")[#upper("$subtitle$".replace("\n", " "))]
+  #text(size: 14pt, weight: "bold")[#upper(content-to-str([$subtitle$]).replace("\n", " "))]
 ]
 $endif$
 $if(course)$
@@ -332,7 +358,7 @@ $if(lecturer)$
 #if not hide-lecturer [
   #v(0.4cm)
   #align(center)[
-    #text(size: 11pt)[$if(lecturer_label)$$lecturer_label$$else$Dosen Pengampu:$endif$]
+    #text(size: 11pt)[$if(lecturer_label)$$lecturer_label$$else$$if(default_lecturer_label)$$default_lecturer_label$$else$Supervisor:$endif$$endif$]
     #text(size: 12pt, weight: "bold")[$lecturer$]
   ]
 ]
@@ -345,46 +371,44 @@ $endif$
 #v(1fr)
 
 #align(center)[
-  #text(size: 12pt)[Disusun oleh:]
+  #text(size: 12pt)[$if(prepared_by_label)$$prepared_by_label$$else$Prepared by:$endif$]
 ]
 $for(author)$
 #v(0.3cm)
 #align(center)[
-  #text(size: 12pt, weight: "bold")[$author.name$] \
-  #text(size: 11pt)[$author.nim$]
+  #text(size: 12pt, weight: "bold")[$author.name$]$if(author.nim)$ \
+  #text(size: 11pt)[$author.nim$]$endif$
 ]
 $endfor$
 
 #v(1fr)
 #align(center)[
-  #text(size: 14pt, weight: "bold")[#upper("$faculty$".replace("\n", " "))]
+  $if(faculty)$#text(size: 14pt, weight: "bold")[#upper(content-to-str([$faculty$]).replace("\n", " "))]
   #linebreak()
-  #text(size: 14pt, weight: "bold")[#upper("$institution$".replace("\n", " "))]
+  $endif$#text(size: 14pt, weight: "bold")[#upper(content-to-str([$institution$]).replace("\n", " "))]
   #linebreak()
-  #text(size: 14pt, weight: "bold")[#upper("$year$".replace("\n", " "))]
+  #text(size: 14pt, weight: "bold")[#upper(content-to-str([$year$]).replace("\n", " "))]
 ]
 #v(1cm)
-
-#pagebreak()
-#set page(numbering: "i")
+]
 #counter(page).update(1)
 
 $if(approval)$
 #align(center)[
-  #text(size: 14pt, weight: "bold")[LEMBAR PENGESAHAN]
+  #text(size: 14pt, weight: "bold")[$if(approval_title)$$approval_title$$else$APPROVAL SHEET$endif$]
   #v(0.8cm)
   #text(size: 12pt, weight: "bold")[#title-lines]
 ]
 #v(0.5cm)
 #align(center)[
-  #text(size: 11pt)[Disusun oleh:] \
+  #text(size: 11pt)[$if(prepared_by_label)$$prepared_by_label$$else$Prepared by:$endif$] \
   $for(author)$
-  #text(size: 11pt, weight: "bold")[$author.name$] #text(size: 11pt)[($author.nim$)] \
+  #text(size: 11pt, weight: "bold")[$author.name$]$if(author.nim)$ #text(size: 11pt)[($author.nim$)]$endif$ \
   $endfor$
 ]
 #v(0.5cm)
 #align(center)[
-  #text(size: 11pt)[Telah diperiksa dan disetujui untuk diujikan pada:] \
+  #text(size: 11pt)[$if(approval_statement)$$approval_statement$$else$Has been examined and approved on:$endif$] \
   #text(size: 11pt)[$if(approval.city)$$approval.city$, $endif$$if(approval.date)$$approval.date$$else$$date$$endif$]
 ]
 #v(1cm)
@@ -393,27 +417,28 @@ $if(approval)$
   gutter: 20pt,
   $for(approval.supervisors)$
   align(center)[
-    #text(size: 10.5pt)[$it.role$] \
+    #text(size: 10.5pt)[$if(it.role)$$it.role$$else$$if(default_supervisor_role)$$default_supervisor_role$$else$Supervisor$endif$$endif$] \
     #v(2cm)
     #text(size: 10.5pt, weight: "bold")[$it.name$] \
-    $if(it.nip)$#text(size: 9pt)[NIP. $it.nip$]$endif$
+    $if(it.nip)$#text(size: 9pt)[#(content-to-str([$if(id_number_prefix)$$id_number_prefix$$else$ID.$endif$]).trim()) $it.nip$]$endif$
   ],
   $endfor$
 )
 $if(approval.dean)$
 #v(1cm)
 #align(center)[
-  #text(size: 10.5pt)[Mengetahui,] \
-  #text(size: 10.5pt)[$approval.dean.role$] \
+  #text(size: 10.5pt)[$if(acknowledging_label)$$acknowledging_label$$else$Acknowledged by,$endif$] \
+  #text(size: 10.5pt)[$if(approval.dean.role)$$approval.dean.role$$else$$if(default_dean_role)$$default_dean_role$$else$Dean$endif$$endif$] \
   #v(2cm)
   #text(size: 10.5pt, weight: "bold")[$approval.dean.name$] \
-  $if(approval.dean.nip)$#text(size: 9pt)[NIP. $approval.dean.nip$]$endif$
+  $if(approval.dean.nip)$#text(size: 9pt)[#(content-to-str([$if(id_number_prefix)$$id_number_prefix$$else$ID.$endif$]).trim()) $approval.dean.nip$]$endif$
 ]
 $endif$
 #pagebreak()
 $endif$
 
 $if(abstract_id)$
+#[
 #align(center)[
   #text(size: 14pt, weight: "bold")[ABSTRAK]
 ]
@@ -433,10 +458,12 @@ $if(keywords_id)$
   #strong[Kata Kunci:] #emph[$for(keywords_id)$$keywords_id$$sep$, $endfor$]
 ]
 $endif$
+]
 #pagebreak()
 $endif$
 
 $if(abstract_en)$
+#[
 #align(center)[
   #text(size: 14pt, weight: "bold")[ABSTRACT]
 ]
@@ -456,12 +483,18 @@ $if(keywords_en)$
   #strong[Keywords:] #emph[$for(keywords_en)$$keywords_en$$sep$, $endfor$]
 ]
 $endif$
+]
 #pagebreak()
 $endif$
 
 ]
 
-#let opt-daftar-gambar = $if(daftar_gambar)$$daftar_gambar$$else$$if(list_of_figures)$$list_of_figures$$else$false$endif$$endif$
-#let opt-daftar-tabel = $if(daftar_tabel)$$daftar_tabel$$else$$if(list_of_tables)$$list_of_tables$$else$false$endif$$endif$
+#let toc-title = [$if(toc_title)$$toc_title$$else$TABLE OF CONTENTS$endif$]
+#let lof-title = [$if(lof_title)$$lof_title$$else$LIST OF FIGURES$endif$]
+#let lot-title = [$if(lot_title)$$lot_title$$else$LIST OF TABLES$endif$]
+#let opt-daftar-gambar = $if(resolved_list_of_figures)$("$resolved_list_of_figures$" == "true")$else$$if(list_of_figures)$$list_of_figures$$else$$if(daftar_gambar)$$daftar_gambar$$else$false$endif$$endif$$endif$
+#let opt-daftar-tabel = $if(resolved_list_of_tables)$("$resolved_list_of_tables$" == "true")$else$$if(list_of_tables)$$list_of_tables$$else$$if(daftar_tabel)$$daftar_tabel$$else$false$endif$$endif$$endif$
+#let opt-list-of-figures = opt-daftar-gambar
+#let opt-list-of-tables = opt-daftar-tabel
 
 $body$

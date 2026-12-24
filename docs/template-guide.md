@@ -1,106 +1,59 @@
-# Panduan Arsitektur Template Typst (template.typ)
+# Template, Localization & Dual-Engine Architecture Guide
 
-File `template.typ` mengatur pemformatan visual PDF pada **Laporan Generator** dan dikompilasi dengan **Typst**. Hasilnya adalah format dasar yang bisa disesuaikan; aturan resmi tetap perlu dicocokkan dengan pedoman fakultas atau program studi yang berlaku.
-
-> **Catatan**: Pipeline utama sepenuhnya menggunakan **Typst** (`template.typ`). Template LaTeX lama diarsipkan pada branch `legacy/latex-engine`.
+Nyerast compiles a single Markdown workspace into **PDF (Typst)** and **Microsoft Word (Pandoc + OpenXML DOCX)** via a pure Node.js orchestration engine (`lib/build.js`).
 
 ---
 
-## Desain Arsitektur & Pemilihan Font
+## 1. Thin Workspaces & `--eject-template`
 
-### 1. Pemilihan Font (Libertinus Serif)
-* Standardisasi karya ilmiah di Indonesia mewajibkan penggunaan font tipe *Times New Roman* 12pt.
-* Untuk menjamin portabilitas kompilasi cross-platform tanpa dependensi font eksternal, template menggunakan **Libertinus Serif** (`Libertinus Serif`) yang sudah dibundel langsung di dalam binary Typst.
-* Blok kode menggunakan **DejaVu Sans Mono** (juga font bawaan Typst).
+By default, `nyerast init` creates a thin workspace containing only author content (`metadata.yml`, `cover.md`, `chapters/*.md`, `references.bib`, `logo.jpg`). At build time, `lib/build.js` resolves `template.typ`, `docx.lua`, `reference.docx`, `apa.csl`, and `ieee.csl` directly from the installed `nyerast` package.
 
-### 2. Pengaturan Margin & Spacing
-```typst
-#set page(
-  paper: "a4",
-  margin: doc-margin,
-  numbering: none,
-)
-#set text(font: "Libertinus Serif", size: 12pt)
-#set par(justify: true, leading: 0.75em, first-line-indent: 1.25cm)
+When a project needs custom typography, cover layouts, or Word styles, eject the bundled templates locally without overwriting existing prose or `metadata.yml`:
+
+```sh
+nyerast init . --eject-template
 ```
-* Margin Default (`standard`): Atas 2.0 cm, Bawah 3.0 cm, Kiri 2.5 cm, Kanan 2.5 cm (atau mengikuti `presets/*.yml` aktif).
-* Spasi Antar Baris: `0.75em` (setara 1.5 spasi di Typst).
-* Paragraf rata kanan-kiri (*justify*) dengan indentasi baris pertama `1.25cm`.
+
+Once local copies exist in your workspace, `lib/build.js` prioritizes your local files automatically.
 
 ---
 
-## Penomoran Bab dan Halaman
+## 2. Document Localization (`locales/doc/*.yml`)
 
-### 1. Format Bab & Heading
-```typst
-#set heading(numbering: (..ns) => {
-  if ns.len() == 1 {
-    if chapter-prefix != "" {
-      chapter-prefix + format-chapter-num(ns.at(0))
-    } else {
-      format-chapter-num(ns.at(0))
-    }
-  } else if ns.len() == 2 {
-    numbering("1.1.", ..ns)
-  } else {
-    numbering("1.1.1", ..ns)
-  }
-})
-```
-* **Bab**: Diformat dengan Angka Romawi (`BAB I`, `BAB II`, `BAB III`, dst) atau Angka Arab sesuai preset (`heading_chapter_num_format`). Nomor bab dan judul dipisahkan oleh *line break* pada `#show heading.where(level: 1)`.
-* **Sub-bab**: Diformat dengan Angka Arab (`1.1.`, `1.2.`, `2.1.`) sesuai flag `heading_sub_dot`.
-* **Sub-sub-bab**: Diformat dengan Angka Arab 3 tingkat (`1.1.1`, `1.1.2`).
-* **Heading tanpa nomor** (Kata Pengantar, Daftar Isi, Daftar Pustaka): menggunakan `{-}` di Markdown yang diterjemahkan Pandoc menjadi `#heading(level: 1, numbering: none)`.
+All structural labels are externalized into YAML locale files (`locales/doc/en.yml` and `locales/doc/id.yml`):
 
-> **Catatan**: Jangan menulis pola `"BAB I"` langsung sebagai format string `numbering(...)`. Typst menginterpretasikan rangkaian huruf `BAB` sebagai pola huruf dan memotong angka Romawinya. Selalu concat literal secara manual: `"BAB " + numbering("I", n)`.
+- **Resolution Precedence**: `metadata.yml` (`lang`) > active preset (`lang`) > default (`en`).
+- **Path Safety**: `lib/build.js` enforces an explicit locale allowlist (`en`, `id`) before loading `locales/doc/<lang>.yml`, preventing path traversal.
+- **Localized Keys**: `toc_title`, `lof_title`, `lot_title`, `reference_section_title`, `figure_supplement`, `table_supplement`, `listing_supplement`, `default_chapter_prefix`, `prepared_by_label`, `default_lecturer_label`, `approval_title`, `approval_statement`, `approval_docx_statement`, `acknowledging_label`, `id_number_prefix`, `default_supervisor_role`, `default_dean_role`.
 
-### 2. Penomoran Halaman (frontmatter vs mainmatter)
-* **Bagian Depan** (Lembar Pengesahan, Abstrak, Kata Pengantar, Daftar Isi): Menggunakan penomoran Romawi kecil (`i`, `ii`, `iii`) di bagian tengah bawah. Diatur di `template.typ` tepat setelah sampul depan:
-  ```typst
-  #pagebreak()
-  #set page(numbering: "i")
-  #counter(page).update(1)
-  ```
-* **Bagian Utama** (BAB I hingga BAB V & Daftar Pustaka): Menggunakan penomoran Angka Arab (`1`, `2`, `3`) berurutan, di-reset ulang di akhir `cover.md`:
-  ```typst
-  #pagebreak()
-  #set page(numbering: "1")
-  #counter(page).update(1)
-  ```
+`lib/build.js` passes the locale YAML file as the first `--metadata-file` argument to Pandoc, followed by the preset YAML and finally the user's `metadata.yml`, so any project can override individual strings cleanly.
 
 ---
 
-## Halaman Sampul (Cover)
+## 3. PDF Engine (`templates/default/template.typ`)
 
-Bagian sampul dirender dari metadata `metadata.yml` dengan variabel: `title`, `subtitle`, `course`, `lecturer`, `authors`, `institution`, `logo`, `year`.
+### Typography & Geometry
+- **Bundled Portable Fonts**: Uses `Libertinus Serif` for body prose and `DejaVu Sans Mono` for code blocks (both embedded inside the Typst binary, eliminating missing-font failures across Linux, macOS, and Windows).
+- **Dynamic Presets**: Margins (`doc-margin`), font size, paragraph leading, first-line indent, chapter prefix (`CHAPTER ` vs `BAB `), Roman/Arabic chapter numbering, and cover flags are injected from the resolved preset and locale.
 
-```typst
-#block(
-  width: 100%,
-  align(center)[
-    #image(logo, width: 4cm)
-    ...
-  ]
-)
-```
+### Heading & Page Numbering
+- **Chapter Headings**: Concatenates literal chapter prefix with `numbering("I", n)` or `numbering("1", n)` (avoiding Typst pattern collisions when passing prefix strings directly to `numbering()`).
+- **Dual Page Numbering**:
+  - **Front-matter** (Approval Sheet, Abstracts, Preface, TOC, LOF, LOT): lowercase Roman numerals (`i, ii, iii`) set in `template.typ` immediately after the cover page.
+  - **Main body** (Chapters & References): Arabic numerals (`1, 2, 3`) reset at the end of `cover.md`.
+- **Journal Mode (`doc_type: "journal"`)**: Skips the separate cover page, preface, and TOC; renders title, authors, affiliations, emails, abstracts, and keywords directly on page 1.
+
+### Opt-In Front-Matter Gates
+`cover.md` renders the Table of Contents via `#toc-title` and wraps List of Figures / List of Tables in conditional Typst `#context` blocks controlled by `opt-list-of-figures` and `opt-list-of-tables` (resolved from `list_of_figures`/`list_of_tables` with fallback to legacy `daftar_gambar`/`daftar_tabel`).
 
 ---
 
-## Pemrosesan Elemen Konten
+## 4. DOCX Engine (`docx.lua`, `finalize-docx.py`, `docx-pagenum.py`)
 
-### 1. Tabel
-```typst
-#show table: set stroke(0.75pt)
-#show table.header: set text(weight: "bold")
-```
-* Header tabel dicetak tebal, garis tabel 0.75pt.
-
-### 2. Gambar
-* Caption gambar dirender di bawah gambar (`#show figure: set figure.caption(position: bottom)`).
-* Gambar diproses oleh ImageMagick di `build.sh` (alpha channel dihapus) sebelum dikompilasi.
-
-### 3. Blok Kode
-```typst
-#show raw: set text(font: "DejaVu Sans Mono", size: 9pt)
-```
-* Blok kode menggunakan font monospaced 9pt dengan latar abu-abu muda (`#show raw: set block(fill: luma(240))`).
+1. **Image Normalization**: `lib/build.js` flattens transparent PNG alpha channels in a temporary copy (using ImageMagick when available) before compilation so images render cleanly in both Typst and Word.
+2. **Pandoc + `docx.lua`**: Injects localized cover pages, approval tables, abstracts, journal headers, and OpenXML section breaks using `reference.docx`.
+3. **ElementTree OpenXML Post-Processing (`scripts/finalize-docx.py`)**:
+   - Parses and mutates `word/document.xml` and `word/styles.xml` strictly via `xml.etree.ElementTree` (zero `re.sub` XML rewriting).
+   - Preserves every root `xmlns:*` namespace declaration and `mc:Ignorable` prefix (`w:`, `r:`, `wp:`, `a:`, `pic:`, `mc:`, `w14:`, `w15:`, `wp14:`, `m:`).
+   - Synchronizes preset margins into `<w:pgMar>`, aligns TOC/LOF/LOT headings in both English and Indonesian, and enforces dual Roman/Arabic section numbering.
+4. **Optional Page-Number Resolution (`scripts/docx-pagenum.py`)**: When LibreOffice (`soffice`) and `pdftotext` are installed, resolves exact `PAGEREF` page numbers in the DOCX Table of Contents for both English (`TABLE OF CONTENTS`, `CHAPTER I`) and Indonesian (`DAFTAR ISI`, `BAB I`) manuscripts.

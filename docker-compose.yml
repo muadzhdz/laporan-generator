@@ -1,19 +1,19 @@
 services:
-  laporan-generator:
+  nyerast:
     build: .
-    container_name: laporan-generator
+    container_name: nyerast
     user: "${UID:-1000}:${GID:-1000}"
     volumes:
       - .:/workspace
     working_dir: /workspace
-    command: ./build.sh
+    command: nyerast build
 
   watch:
     build: .
-    container_name: laporan-generator-watch
+    container_name: nyerast-watch
     profiles: [watch]
     user: "${UID:-1000}:${GID:-1000}"
     volumes:
       - .:/workspace
     working_dir: /workspace
-    command: make watch
+    command: nyerast watch

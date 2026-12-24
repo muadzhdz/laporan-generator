@@ -2,6 +2,7 @@
 preset_id: "ugm-skripsi"
 name: "Universitas Gadjah Mada (UGM)"
 description: "Preset awal untuk dokumen UGM; verifikasi aturan fakultas/prodi dan kecocokan nilai sebelum digunakan."
+lang: "id"
 
 # Margin halaman pada konfigurasi preset ini
 margin_top: 4cm

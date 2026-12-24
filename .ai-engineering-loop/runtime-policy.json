@@ -1,9 +1,16 @@
 {
   "schemaVersion": 1,
   "defaultMode": "ASSISTED",
+  "reviewProfile": "lean",
+  "goalFreeze": "host-question",
   "allowUnattended": false,
   "requireSandboxForUnattended": true,
-  "perRunTokenLimit": 50000,
+  "perRunTokenLimit": 150000,
   "dailyTokenLimit": 200000,
-  "killSwitch": false
+  "killSwitch": false,
+  "workflow": {
+    "allowPersonal": true,
+    "requiredRecipe": null,
+    "mergeRecipe": null
+  }
 }

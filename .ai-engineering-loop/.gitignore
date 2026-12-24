@@ -10,3 +10,5 @@ tasks/*.log
 drafts/
 studio-layouts/
 recipes/.history/
+bench/
+studio.json

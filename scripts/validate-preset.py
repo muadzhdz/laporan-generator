@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""validate-preset.py: Validator dan Linter untuk berkas preset format kampus (YAML).
-
-Memeriksa integritas berkas preset terhadap spesifikasi skema resmi (docs/preset-schema.md).
-
-Usage:
-  python3 scripts/validate-preset.py [path-to-preset.yml ...]
-  python3 scripts/validate-preset.py --all
-"""
+"""validate-preset.py: Validator and linter for academic preset YAML files."""
 
 import argparse
 import glob
@@ -19,7 +12,6 @@ PT_REGEX = re.compile(r"^[0-9]+(\.[0-9]+)?pt$", re.I)
 
 
 def parse_simple_yaml(filepath):
-    """Parser YAML yang tangguh dengan PyYAML dan fallback aman tanpa dependensi."""
     try:
         import yaml
         with open(filepath, "r", encoding="utf-8") as f:
@@ -52,73 +44,70 @@ def parse_simple_yaml(filepath):
 
 
 def validate_preset_file(filepath):
-    """Validasi sebuah file preset dan kembalikan daftar error."""
     errors = []
     if not os.path.isfile(filepath):
-        return [f"Berkas '{filepath}' tidak ditemukan."]
+        return [f"File '{filepath}' not found."]
 
     try:
         data = parse_simple_yaml(filepath)
     except Exception as e:
-        return [f"Gagal mengurai YAML: {e}"]
+        return [f"Failed to parse YAML: {e}"]
 
-    # 1. Identitas
     expected_id = os.path.basename(filepath).rsplit(".", 1)[0]
     pid = data.get("preset_id")
     if not pid:
-        errors.append("Field wajib 'preset_id' tidak ditemukan.")
+        errors.append("Required field 'preset_id' is missing.")
     elif pid != expected_id:
-        errors.append(f"'preset_id' ('{pid}') tidak cocok dengan nama berkas ('{expected_id}').")
+        errors.append(f"'preset_id' ('{pid}') does not match filename ('{expected_id}').")
 
     if not data.get("name"):
-        errors.append("Field wajib 'name' tidak ditemukan atau kosong.")
+        errors.append("Required field 'name' is missing or empty.")
 
-    # 2. Margin
     for m in ["margin_top", "margin_bottom", "margin_left", "margin_right"]:
         val = data.get(m)
         if not val:
-            errors.append(f"Field margin '{m}' wajib diisi.")
+            errors.append(f"Margin field '{m}' is required.")
         elif not DIM_REGEX.match(val):
-            errors.append(f"Format satuan '{m}' tidak valid: '{val}' (contoh valid: '4cm', '2.5cm', '12pt').")
+            errors.append(f"Invalid unit format for '{m}': '{val}' (expected e.g. '4cm', '2.5cm', '12pt').")
 
-    # 3. Tipografi
     if not data.get("font_family"):
-        errors.append("Field 'font_family' wajib diisi.")
+        errors.append("Field 'font_family' is required.")
 
     fs = data.get("font_size")
     if not fs:
-        errors.append("Field 'font_size' wajib diisi.")
+        errors.append("Field 'font_size' is required.")
     elif not PT_REGEX.match(fs):
-        errors.append(f"Format 'font_size' tidak valid: '{fs}' (contoh: '12pt').")
+        errors.append(f"Invalid 'font_size' format: '{fs}' (expected e.g. '12pt').")
 
     ls = data.get("line_spacing")
     if not ls:
-        errors.append("Field 'line_spacing' wajib diisi.")
+        errors.append("Field 'line_spacing' is required.")
 
     ind = data.get("first_line_indent")
     if not ind:
-        errors.append("Field 'first_line_indent' wajib diisi.")
+        errors.append("Field 'first_line_indent' is required.")
     elif not DIM_REGEX.match(ind):
-        errors.append(f"Format 'first_line_indent' tidak valid: '{ind}' (contoh: '1.25cm').")
+        errors.append(f"Invalid 'first_line_indent' format: '{ind}' (expected e.g. '1.25cm').")
 
-    # 4. Heading
     fmt = data.get("heading_chapter_num_format")
     if fmt and fmt not in ("roman", "arabic"):
-        errors.append(f"'heading_chapter_num_format' harus 'roman' atau 'arabic', bukan '{fmt}'.")
+        errors.append(f"'heading_chapter_num_format' must be 'roman' or 'arabic', got '{fmt}'.")
 
-    # 5. Booleans
     for b in ["heading_sub_dot", "heading_subsub_dot", "cover_show_lecturer"]:
         if b in data and str(data[b]).lower() not in ("true", "false"):
-            errors.append(f"Field '{b}' harus berupa boolean (true/false), bukan '{data[b]}'.")
+            errors.append(f"Field '{b}' must be a boolean (true/false), got '{data[b]}'.")
+
+    if "lang" in data and str(data["lang"]).strip().lower() not in ("en", "id"):
+        errors.append(f"Field 'lang' must be 'en' or 'id', got '{data['lang']}'.")
 
     return errors
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Linter dan validator berkas preset format kampus.")
-    parser.add_argument("files", nargs="*", help="Path ke berkas preset YAML yang ingin divalidasi")
-    parser.add_argument("--all", action="store_true", help="Validasi seluruh preset di folder presets/")
-    parser.add_argument("--dir", default="presets", help="Direktori preset (default: presets/)")
+    parser = argparse.ArgumentParser(description="Linter and validator for Nyerast academic preset YAML files.")
+    parser.add_argument("files", nargs="*", help="Path to preset YAML files to validate")
+    parser.add_argument("--all", action="store_true", help="Validate all presets in presets/")
+    parser.add_argument("--dir", default="presets", help="Presets directory (default: presets/)")
 
     args = parser.parse_args()
 
@@ -138,11 +127,11 @@ def main():
             target_files.append(f)
 
     if not target_files:
-        print(f"[WARN] Tidak ada berkas preset YAML yang ditemukan di '{presets_dir}'.")
+        print(f"[WARN] No preset YAML files found in '{presets_dir}'.")
         sys.exit(0)
 
     print("=" * 60)
-    print("           LAPORAN GENERATOR PRESET VALIDATOR")
+    print("               NYERAST - PRESET VALIDATOR")
     print("=" * 60)
 
     total = len(target_files)
@@ -165,7 +154,7 @@ def main():
             failed += 1
 
     print("=" * 60)
-    print(f"Hasil: {passed} valid, {failed} error dari total {total} preset.")
+    print(f"Result: {passed} valid, {failed} error(s) out of {total} preset(s).")
     print("=" * 60)
 
     sys.exit(1 if failed > 0 else 0)

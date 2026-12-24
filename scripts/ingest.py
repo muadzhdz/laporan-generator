@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scripts/ingest.py - Universal Document Ingestion for Laporan Generator
+scripts/ingest.py - Universal Document Ingestion for Nyerast
 Converts incoming .docx, .pdf, .pptx, and .xlsx into clean Markdown chapters.
 
 Uses Microsoft MarkItDown when available, with a zero-dependency standard-library
@@ -23,7 +23,7 @@ def resolve_version():
             try:
                 with open(pkg_path, "r", encoding="utf-8") as f:
                     data = json.load(f)
-                if data.get("name") == "laporan-generator" and data.get("version"):
+                if data.get("name") == "nyerast" and data.get("version"):
                     return data["version"]
             except Exception:
                 pass
@@ -31,7 +31,10 @@ def resolve_version():
         if parent == current:
             break
         current = parent
-    return "4.0.3"
+    return "0.1.0"
+
+MAX_DOCX_XML_BYTES = 50 * 1024 * 1024
+
 
 def extract_docx_fallback(file_path):
     """
@@ -42,12 +45,18 @@ def extract_docx_fallback(file_path):
         'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
     }
     lines = []
-    
+
     with zipfile.ZipFile(file_path, 'r') as z:
         if 'word/document.xml' not in z.namelist():
             raise ValueError(f"Invalid DOCX structure: {file_path}")
-        
-        xml_content = z.read('word/document.xml')
+
+        info = z.getinfo('word/document.xml')
+        if info.file_size > MAX_DOCX_XML_BYTES:
+            raise ValueError(f"DOCX XML exceeds safety limit ({MAX_DOCX_XML_BYTES} bytes): {file_path}")
+        with z.open(info, 'r') as fp:
+            xml_content = fp.read(MAX_DOCX_XML_BYTES + 1)
+        if len(xml_content) > MAX_DOCX_XML_BYTES:
+            raise ValueError(f"DOCX XML exceeds safety limit ({MAX_DOCX_XML_BYTES} bytes): {file_path}")
         root = ET.fromstring(xml_content)
         
         for p in root.iter(f"{{{ns['w']}}}p"):
@@ -111,7 +120,7 @@ def convert_document(file_path):
 
 def main():
     parser = argparse.ArgumentParser(
-        description=f"Convert DOCX, PDF, PPTX, or XLSX to Markdown for Laporan Generator (v{resolve_version()})"
+        description=f"Convert DOCX, PDF, PPTX, or XLSX to Markdown for Nyerast (v{resolve_version()})"
     )
     parser.add_argument("input_file", help="Path to input document (.docx, .pdf, .pptx, .xlsx, .txt)")
     parser.add_argument("-o", "--output", help="Output Markdown file path (prints to stdout if omitted)")

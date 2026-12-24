@@ -1,0 +1,23 @@
+---
+title: "Deterministic Multi-Format Academic Publishing with Markdown, Pandoc, and Typst"
+subtitle: "Master's Thesis in Computer Science"
+author:
+  - name: "Elena Vance"
+    nim: "CS-2026-0412"
+lecturer: "Prof. Marcus Thorne, Ph.D."
+lecturer_label: "Thesis Supervisor:"
+course: "Graduate Research Thesis"
+institution: "Northbridge Institute of Technology"
+faculty: "School of Computing and Information Sciences"
+department: "Computer Science"
+city: "Edinburgh"
+year: "2026"
+date: "October 2026"
+preset: "thesis"
+lang: "en"
+list_of_figures: false
+list_of_tables: false
+abstract_en: |
+  Reproducible academic publishing requires separating manuscript semantics from final layout rules. This thesis evaluates a single-source compilation pipeline that converts modular Markdown chapters into both Typst-rendered PDF and OpenXML-post-processed Microsoft Word (DOCX) deliverables. Across benchmark manuscripts ranging from 5 to 60 pages, incremental Typst builds complete in under 250 milliseconds while preserving cross-referenced citations, dual Roman-Arabic page numbering, and institutional margin constraints.
+keywords_en: ["Academic Publishing", "Pandoc", "Typst", "OpenXML", "Reproducible Research"]
+...

@@ -1,15 +1,15 @@
 {
-  "name": "laporan-generator",
-  "version": "4.0.3",
-  "description": "Universal Academic Report & Thesis Generator for AI Agents",
+  "name": "nyerast",
+  "version": "0.1.0",
+  "description": "Academic Document & Thesis Generator (Typst PDF + OpenXML DOCX) for AI Agents",
   "author": {
     "name": "Mu'adz Hudzaifah",
     "email": "muadzhudzaifah511@gmail.com"
   },
-  "homepage": "https://github.com/muadzhdz/laporan-generator",
-  "repository": "https://github.com/muadzhdz/laporan-generator",
+  "homepage": "https://github.com/muadzhdz/nyerast",
+  "repository": "https://github.com/muadzhdz/nyerast",
   "license": "MIT",
   "skills": [
-    "./.agents/skills/laporan-generator"
+    "./.agents/skills/nyerast"
   ]
 }

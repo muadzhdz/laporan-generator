@@ -1,8 +1,9 @@
-# Preset: UNIVERSITAS PADJADJARAN
+# Preset: Universitas Padjadjaran
 # Dihasilkan secara otomatis oleh scan-preset.py
 preset_id: "unpad-skripsi"
-name: "UNIVERSITAS PADJADJARAN"
+name: "Universitas Padjadjaran"
 description: "Preset awal hasil pemindaian dokumen Unpad; periksa prodi, edisi, dan seluruh nilai format sebelum digunakan."
+lang: "id"
 
 # 1. Geometri & Margin Halaman
 margin_top: 4cm

@@ -1,22 +1,26 @@
-name: Build Laporan PDF
+name: Nyerast CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, next]
   pull_request:
-    branches: [main, master]
+    branches: [main, master, next]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
 
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y imagemagick xz-utils unzip python3 poppler-utils lua5.4 nodejs
+          sudo apt-get install -y imagemagick xz-utils unzip python3 poppler-utils lua5.4
           wget -q "https://github.com/jgm/pandoc/releases/download/3.7.0.2/pandoc-3.7.0.2-1-amd64.deb" -O /tmp/pandoc.deb
           sudo dpkg -i /tmp/pandoc.deb
           wget -q "https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz" -O /tmp/typst.tar.xz
@@ -25,7 +29,10 @@ jobs:
           rm -rf /tmp/pandoc.deb /tmp/typst.tar.xz /tmp/typst-x86_64-unknown-linux-musl
 
       - name: Run Test Suite
-        run: ./test.sh
+        run: ./tests/test.sh
+
+      - name: Run Node Engine and CLI Tests
+        run: node tests/test_engine.js
 
       - name: Run Python Unit Tests
         run: python3 scripts/test_scripts.py
@@ -38,91 +45,94 @@ jobs:
 
       - name: Build PDF and DOCX
         run: |
-          ./build.sh templates/default
-          ./build-docx.sh templates/default
-          cp templates/default/Laporan.pdf .
-          cp templates/default/Laporan.docx .
+          node bin/nyerast.js build templates/default
+          cp templates/default/Document.pdf .
+          cp templates/default/Document.docx .
 
       - name: Upload PDF and DOCX artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: Laporan
+          name: Nyerast-Sample
           path: |
-            Laporan.pdf
-            Laporan.docx
+            Document.pdf
+            Document.docx
 
   nix-validation:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v31
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
       - name: Run full suite in the flake environment
-        run: nix develop --command bash -lc './test.sh'
+        run: nix develop --command bash -lc './tests/test.sh && node tests/test_engine.js && node tests/test_mcp.js && ./examples/build_examples.sh'
 
   windows-parity:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '22'
-      - uses: actions/setup-python@v5
+          node-version: '24'
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install document dependencies
         shell: pwsh
         run: .\scripts\setup-deps.ps1 -Force
-      - name: Check JavaScript syntax and Python unit tests
+      - name: Check JavaScript syntax and unit tests
         shell: pwsh
         run: |
-          node --check bin/laporan-generator.js
+          $PSNativeCommandUseErrorActionPreference = $true
+          node --check bin/nyerast.js
+          node --check lib/build.js
+          node --check lib/preset.js
           node --check lib/mcp.js
-          node --check tests/test_mcp.js
+          node tests/test_engine.js
           python scripts/test_scripts.py
-      - name: Test native PowerShell commands
+      - name: Test Nyerast CLI commands on Windows
         shell: pwsh
         run: |
-          .\laporan.ps1 help
-          .\laporan.ps1 preset list
-          .\laporan.ps1 preset validate
+          $PSNativeCommandUseErrorActionPreference = $true
+          node bin/nyerast.js help
+          node bin/nyerast.js preset list
+          node bin/nyerast.js preset validate
           if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "Preset validation failed: $LASTEXITCODE" }
-      - name: Build PDF and DOCX through native PowerShell
+      - name: Build PDF and DOCX via Nyerast CLI on Windows
         shell: pwsh
         run: |
-          $project = Join-Path $env:TEMP ("laporan-ci-" + [guid]::NewGuid())
-          node bin/laporan-generator.js init $project --preset standard
+          $PSNativeCommandUseErrorActionPreference = $true
+          $project = Join-Path $env:TEMP ("nyerast-ci-" + [guid]::NewGuid())
+          node bin/nyerast.js init $project --preset standard
           if ($LASTEXITCODE -ne 0) { throw "Project initialization failed: $LASTEXITCODE" }
-          Push-Location $project
-          try {
-            .\laporan.ps1 build
-            if ($LASTEXITCODE -ne 0) { throw "PDF/DOCX build failed: $LASTEXITCODE" }
-            if (-not (Test-Path Laporan.pdf) -or -not (Test-Path Laporan.docx)) { throw "Build outputs are missing" }
-          } finally {
-            Pop-Location
-            Remove-Item $project -Recurse -Force -ErrorAction SilentlyContinue
-          }
+          node bin/nyerast.js build $project
+          if ($LASTEXITCODE -ne 0) { throw "PDF/DOCX build failed: $LASTEXITCODE" }
+          if (-not (Test-Path (Join-Path $project "Document.pdf")) -or -not (Test-Path (Join-Path $project "Document.docx"))) { throw "Build outputs are missing" }
+          Remove-Item $project -Recurse -Force -ErrorAction SilentlyContinue
       - name: Test MCP integration on Windows
         shell: pwsh
-        run: node tests/test_mcp.js
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          node tests/test_mcp.js
 
   macos-validation:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '22'
-      - uses: actions/setup-python@v5
+          node-version: '24'
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install document dependencies
         run: brew install pandoc typst imagemagick poppler lua
       - name: Run full test suite
-        run: ./test.sh
-      - name: Run Python unit tests
+        run: ./tests/test.sh
+      - name: Run Node Engine Tests
+        run: node tests/test_engine.js
+      - name: Run Python Unit Tests
         run: python3 scripts/test_scripts.py
       - name: Run MCP integration tests
         run: node tests/test_mcp.js

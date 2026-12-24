@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""report-doctor.py: Audit komprehensif kesehatan dan integritas proyek laporan."""
+"""report-doctor.py: Comprehensive document health and integrity audit for Nyerast."""
 
 import glob
 import json
@@ -51,7 +51,11 @@ def check_citations(bib_path, markdown_files):
     bib_keys = set()
     if os.path.isfile(bib_path):
         with open(bib_path, "r", encoding="utf-8", errors="ignore") as f:
-            bib_keys = set(re.findall(r"@\w+\s*\{\s*([a-zA-Z0-9_:-]+)\s*,", f.read()))
+            bib_keys = {
+                key
+                for entry_type, key in re.findall(r"@([a-zA-Z]+)\s*\{\s*([a-zA-Z0-9_:-]+)\s*,", f.read())
+                if entry_type.lower() not in {"comment", "preamble", "string"}
+            }
 
     cited_keys = {}
     citation_re = re.compile(r"(?<![a-zA-Z0-9._%+])(?<!\w-)@([a-zA-Z0-9_:-]+)")
@@ -65,7 +69,6 @@ def check_citations(bib_path, markdown_files):
                     continue
                 if in_code_block:
                     continue
-                # Abaikan contoh dalam inline code
                 clean_line = re.sub(r"`.*?`", "", line)
                 matches = citation_re.findall(clean_line)
                 for m in matches:
@@ -83,7 +86,7 @@ def check_citations(bib_path, markdown_files):
     return bib_keys, cited_keys, missing_keys, orphan_keys
 
 
-def check_images(markdown_files):
+def check_images(markdown_files, base_dir=None):
     broken_images = []
     total_images = 0
     for mf in markdown_files:
@@ -100,12 +103,100 @@ def check_images(markdown_files):
                 matches = re.findall(r"!\[.*?\]\((.*?)\)", clean_line)
                 for img_path in matches:
                     total_images += 1
-                    clean_path = img_path.split()[0].strip("<>\"'")
+                    raw_target = img_path.strip()
+                    if not raw_target:
+                        broken_images.append(("", os.path.basename(mf), line_no))
+                        continue
+                    if raw_target.startswith("<") and ">" in raw_target:
+                        clean_path = raw_target[1:raw_target.index(">")].strip()
+                    else:
+                        parts = raw_target.split()
+                        clean_path = parts[0].strip("<>\"'") if parts else ""
+                    if not clean_path:
+                        broken_images.append(("", os.path.basename(mf), line_no))
+                        continue
                     if clean_path.startswith(("http://", "https://", "data:")):
                         continue
-                    if not os.path.isfile(clean_path):
+                    candidate = clean_path
+                    if base_dir and not os.path.isabs(clean_path):
+                        candidate = os.path.join(base_dir, clean_path)
+                    if not os.path.isfile(candidate):
                         broken_images.append((clean_path, os.path.basename(mf), line_no))
     return total_images, broken_images
+
+
+def load_known_metadata_keys(pkg_root=None):
+    known = {
+        "title", "subtitle", "author", "lecturer", "lecturer_label", "course",
+        "institution", "faculty", "department", "city", "year", "date", "preset",
+        "margin_preset", "doc_type", "citation_style", "csl", "lang", "output_name",
+        "list_of_figures", "list_of_tables", "daftar_gambar", "daftar_tabel",
+        "abstract_id", "keywords_id", "abstract_en", "keywords_en", "approval",
+        "bibliography", "reference-section-title", "reference_section_title", "toc_title", "lof_title",
+        "lot_title", "figure_supplement", "table_supplement", "listing_supplement",
+    }
+    root = pkg_root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    schema_candidates = [
+        os.path.join(root, "docs", "metadata.schema.json"),
+        os.path.join(root, ".agents", "skills", "nyerast", "references", "metadata.schema.json"),
+    ]
+    for sp in schema_candidates:
+        if os.path.isfile(sp):
+            try:
+                with open(sp, "r", encoding="utf-8") as f:
+                    schema = json.load(f)
+                known.update(schema.get("properties", {}).keys())
+                break
+            except Exception:
+                pass
+    return known
+
+
+def check_metadata_keys(meta_path, pkg_root=None):
+    if not os.path.isfile(meta_path):
+        return []
+    known = load_known_metadata_keys(pkg_root)
+    unknown = []
+    with open(meta_path, "r", encoding="utf-8", errors="ignore") as f:
+        for raw_line in f:
+            line = raw_line.rstrip("\r\n")
+            if not line.strip() or line.strip().startswith("#") or line.strip() in ("---", "..."):
+                continue
+            if line[0].isspace():
+                continue
+            m = re.match(r"^([A-Za-z0-9_-]+)\s*:(.*)$", line)
+            if m:
+                key = m.group(1)
+                if key not in known and key not in unknown:
+                    unknown.append(key)
+    return unknown
+
+
+def detect_doc_type(meta_path, pkg_root=None):
+    if not os.path.isfile(meta_path):
+        return "thesis"
+    preset_id = None
+    with open(meta_path, "r", encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            m_dt = re.match(r"^\s*doc_type:\s*[\"']?([a-zA-Z_-]+)[\"']?", line)
+            if m_dt:
+                return m_dt.group(1).strip().lower()
+            m_pr = re.match(r"^\s*preset:\s*[\"']?([a-zA-Z0-9_-]+)[\"']?", line)
+            if m_pr:
+                preset_id = m_pr.group(1).strip()
+    if preset_id and pkg_root:
+        candidates = [
+            os.path.join(pkg_root, "presets", f"{preset_id}.yml"),
+            os.path.join(pkg_root, ".agents", "skills", "nyerast", "resources", "presets", f"{preset_id}.yml"),
+        ]
+        for candidate in candidates:
+            if os.path.isfile(candidate):
+                with open(candidate, "r", encoding="utf-8", errors="ignore") as pf:
+                    for line in pf:
+                        m_dt = re.match(r"^\s*doc_type:\s*[\"']?([a-zA-Z_-]+)[\"']?", line)
+                        if m_dt:
+                            return m_dt.group(1).strip().lower()
+    return "thesis"
 
 
 def check_style_anomalies(markdown_files):
@@ -122,9 +213,9 @@ def check_style_anomalies(markdown_files):
                     in_code_block = not in_code_block
                     continue
                 if box_draw_regex.search(line):
-                    anomalies.append((os.path.basename(mf), line_no, "Karakter box-drawing terdeteksi (gunakan tabel/ASCII)"))
+                    anomalies.append((os.path.basename(mf), line_no, "Box-drawing characters detected (use Markdown tables or ASCII)"))
                 if not in_code_block and manual_num_regex.search(line):
-                    anomalies.append((os.path.basename(mf), line_no, f"Manual numbering di heading: '{line.strip()}'"))
+                    anomalies.append((os.path.basename(mf), line_no, f"Manual heading numbering detected: '{line.strip()}'"))
     return anomalies
 
 
@@ -132,36 +223,41 @@ def main():
     json_mode = "--json" in sys.argv
     pos_args = [a for a in sys.argv[1:] if not a.startswith("-")]
 
+    pkg_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    pkg_tpl = os.path.join(pkg_root, "templates", "default")
+
     target_dir = os.getcwd()
     if pos_args:
         target_dir = os.path.abspath(pos_args[0])
-    
+        if not os.path.isdir(target_dir):
+            if json_mode:
+                print(json.dumps({"status": "ERROR", "error": f"Directory not found: {target_dir}"}))
+            else:
+                print(f"{RED}[ERROR]{NC} Directory not found: {target_dir}", file=sys.stderr)
+            return 1
+
     if not (os.path.isfile(os.path.join(target_dir, "metadata.yml")) or os.path.isdir(os.path.join(target_dir, "chapters"))):
         tpl_dir = os.path.join(target_dir, "templates", "default")
-        pkg_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        pkg_tpl = os.path.join(pkg_root, "templates", "default")
         if os.path.isfile(os.path.join(tpl_dir, "metadata.yml")):
             target_dir = tpl_dir
-        elif os.path.isfile(os.path.join(pkg_tpl, "metadata.yml")):
-            target_dir = pkg_tpl
-        elif os.path.isfile(os.path.join(pkg_root, "metadata.yml")):
-            target_dir = pkg_root
-
-    os.chdir(target_dir)
+        elif not pos_args:
+            if os.path.isfile(os.path.join(pkg_tpl, "metadata.yml")):
+                target_dir = pkg_tpl
+            elif os.path.isfile(os.path.join(pkg_root, "metadata.yml")):
+                target_dir = pkg_root
 
     if not json_mode:
         print(f"{CYAN}{BOLD}")
         print("  ========================================================")
-        print("             LAPORAN GENERATOR - DOCTOR & AUDIT SUITE     ")
+        print("               NYERAST - DOCUMENT DOCTOR & AUDIT          ")
         print("  ========================================================")
         print(f"{NC}")
 
     errors = 0
     warnings = 0
 
-    # 1. Dependensi
     if not json_mode:
-        print(f"  {BLUE}{BOLD}[1/4] Audit Toolchain & Dependensi Sistem{NC}")
+        print(f"  {BLUE}{BOLD}[1/4] Toolchain & System Dependencies{NC}")
     deps, has_im = check_dependencies()
     dep_list = []
     for cmd, name, req, found in deps:
@@ -170,92 +266,112 @@ def main():
         dep_list.append({"command": cmd, "name": name, "required": req, "found": found})
         if not json_mode:
             if found:
-                print(f"    {GREEN}[OK]{NC} {name:<26}: Terpasang ({cmd})")
+                print(f"    {GREEN}[OK]{NC} {name:<26}: Installed ({cmd})")
             else:
                 if req:
-                    print(f"    {RED}[FAIL]{NC} {name:<24}: TIDAK DITEMUKAN (Wajib)")
+                    print(f"    {RED}[FAIL]{NC} {name:<24}: NOT FOUND (Required)")
                 else:
-                    print(f"    {YELLOW}[INFO]{NC} {name:<24}: Tidak ditemukan (Opsional)")
+                    print(f"    {YELLOW}[INFO]{NC} {name:<24}: Not found (Optional)")
         if not found and req:
             errors += 1
 
     dep_list.append({"command": "magick/convert", "name": "ImageMagick", "required": False, "found": has_im})
     if not json_mode:
         if has_im:
-            print(f"    {GREEN}[OK]{NC} {'ImageMagick':<26}: Terpasang")
+            print(f"    {GREEN}[OK]{NC} {'ImageMagick':<26}: Installed")
         else:
-            print(f"    {YELLOW}[INFO]{NC} {'ImageMagick':<24}: Tidak ditemukan (Opsional untuk kompresi gambar)")
+            print(f"    {YELLOW}[INFO]{NC} {'ImageMagick':<24}: Not found (Optional for PNG alpha flattening)")
         print("")
 
-    # 2. Berkas & Struktur
     if not json_mode:
-        print(f"  {BLUE}{BOLD}[2/4] Audit Struktur Direktori & Berkas Wajib{NC}")
-    req_files = [
-        "metadata.yml", "template.typ", "reference.docx",
-        "references.bib", "docx.lua", "cover.md"
-    ]
+        print(f"  {BLUE}{BOLD}[2/4] Workspace Structure & Required Files{NC}")
+    doc_type = detect_doc_type(os.path.join(target_dir, "metadata.yml"), pkg_root)
+    author_files = ["metadata.yml", "references.bib"] if doc_type == "journal" else ["metadata.yml", "references.bib", "cover.md"]
+    engine_files = ["template.typ", "reference.docx", "docx.lua"]
     file_status = []
-    for rf in req_files:
-        exists = os.path.isfile(rf)
-        file_status.append({"file": rf, "found": exists})
+
+    for rf in author_files:
+        exists = os.path.isfile(os.path.join(target_dir, rf))
+        file_status.append({"file": rf, "found": exists, "source": "local" if exists else None})
         if not json_mode:
             if exists:
-                print(f"    {GREEN}[OK]{NC} Berkas {rf}")
+                print(f"    {GREEN}[OK]{NC} File {rf}")
             else:
-                print(f"    {RED}[FAIL]{NC} Berkas {rf} TIDAK DITEMUKAN")
+                print(f"    {RED}[FAIL]{NC} File {rf} NOT FOUND")
         if not exists:
             errors += 1
 
-    chapter_files = sorted(glob.glob("chapters/*.md"))
+    for ef in engine_files:
+        local_exists = os.path.isfile(os.path.join(target_dir, ef))
+        bundled_exists = os.path.isfile(os.path.join(pkg_tpl, ef)) or os.path.isfile(os.path.join(pkg_root, ".agents", "skills", "nyerast", "resources", ef))
+        exists = local_exists or bundled_exists
+        source = "local" if local_exists else ("bundled" if bundled_exists else None)
+        file_status.append({"file": ef, "found": exists, "source": source})
+        if not json_mode:
+            if local_exists:
+                print(f"    {GREEN}[OK]{NC} Engine file {ef} (local)")
+            elif bundled_exists:
+                print(f"    {GREEN}[OK]{NC} Engine file {ef} (bundled)")
+            else:
+                print(f"    {RED}[FAIL]{NC} Engine file {ef} NOT FOUND")
+        if not exists:
+            errors += 1
+
+    unknown_meta_keys = check_metadata_keys(os.path.join(target_dir, "metadata.yml"), pkg_root)
+    if unknown_meta_keys:
+        for uk in unknown_meta_keys:
+            if not json_mode:
+                print(f"    {YELLOW}[WARN]{NC} Unknown metadata.yml key: '{uk}' (check docs/metadata-schema.md)")
+            warnings += 1
+
+    chapter_files = sorted(glob.glob(os.path.join(glob.escape(target_dir), "chapters", "*.md")))
     if not json_mode:
         if chapter_files:
-            print(f"    {GREEN}[OK]{NC} Direktori chapters/ ({len(chapter_files)} bab ditemukan)")
+            print(f"    {GREEN}[OK]{NC} Directory chapters/ ({len(chapter_files)} chapters found)")
         else:
-            print(f"    {RED}[FAIL]{NC} Tidak ada berkas markdown di chapters/")
+            print(f"    {RED}[FAIL]{NC} No Markdown files found in chapters/")
     if not chapter_files:
         errors += 1
     if not json_mode:
         print("")
 
-    # 3. Sitasi & Referensi
     if not json_mode:
-        print(f"  {BLUE}{BOLD}[3/4] Audit Sitasi & Integritas Bibliografi{NC}")
-    bib_keys, cited_keys, missing_keys, orphan_keys = check_citations("references.bib", chapter_files)
+        print(f"  {BLUE}{BOLD}[3/4] Citations & Bibliography Integrity{NC}")
+    bib_keys, cited_keys, missing_keys, orphan_keys = check_citations(os.path.join(target_dir, "references.bib"), chapter_files)
     if not json_mode:
-        print(f"    * Total entri .bib     : {len(bib_keys)}")
-        print(f"    * Total sitasi di teks : {len(cited_keys)}")
+        print(f"    * Total .bib entries    : {len(bib_keys)}")
+        print(f"    * Unique cited keys     : {len(cited_keys)}")
 
     if missing_keys:
         for k, locs in missing_keys.items():
             loc_str = ", ".join([f"{f}:{l}" for f, l in locs])
             if not json_mode:
-                print(f"    {RED}[ERROR]{NC} Sitasi '@{k}' TIDAK DITEMUKAN di references.bib ({loc_str})")
+                print(f"    {RED}[ERROR]{NC} Citation '@{k}' NOT FOUND in references.bib ({loc_str})")
             errors += 1
     elif not json_mode:
-        print(f"    {GREEN}[OK]{NC} Semua sitasi dalam teks valid terdaftar di references.bib")
+        print(f"    {GREEN}[OK]{NC} All cited keys exist in references.bib")
 
     if orphan_keys:
         if not json_mode:
-            print(f"    {YELLOW}[WARN]{NC} {len(orphan_keys)} entri di references.bib belum disitir dalam teks:")
+            print(f"    {YELLOW}[WARN]{NC} {len(orphan_keys)} entries in references.bib are not cited in text:")
             for ok in list(orphan_keys)[:5]:
                 print(f"      - @{ok}")
             if len(orphan_keys) > 5:
-                print(f"      - ... dan {len(orphan_keys) - 5} lainnya")
+                print(f"      - ... and {len(orphan_keys) - 5} more")
         warnings += 1
     if not json_mode:
         print("")
 
-    # 4. Gambar & Format Teks
     if not json_mode:
-        print(f"  {BLUE}{BOLD}[4/4] Audit Media Citra & Anomali Tipografi{NC}")
-    total_imgs, broken_imgs = check_images(chapter_files)
+        print(f"  {BLUE}{BOLD}[4/4] Images & Typography Anomalies{NC}")
+    total_imgs, broken_imgs = check_images(chapter_files, base_dir=target_dir)
     if broken_imgs:
         for p, f, l in broken_imgs:
             if not json_mode:
-                print(f"    {RED}[ERROR]{NC} Berkas gambar tidak ditemukan: '{p}' (di {f}:{l})")
+                print(f"    {RED}[ERROR]{NC} Image file not found: '{p}' (at {f}:{l})")
             errors += 1
     elif not json_mode:
-        print(f"    {GREEN}[OK]{NC} Semua tautan gambar ({total_imgs} gambar) valid dan ada di disk")
+        print(f"    {GREEN}[OK]{NC} All local image links ({total_imgs} images) exist on disk")
 
     anomalies = check_style_anomalies(chapter_files)
     if anomalies:
@@ -264,7 +380,7 @@ def main():
                 print(f"    {YELLOW}[WARN]{NC} {f}:{l} - {msg}")
             warnings += 1
     elif not json_mode:
-        print(f"    {GREEN}[OK]{NC} Bebas dari manual heading numbering dan box-drawing characters")
+        print(f"    {GREEN}[OK]{NC} No manual heading numbering or box-drawing characters found")
     if not json_mode:
         print("")
 
@@ -277,9 +393,10 @@ def main():
             "score": score,
             "errors_count": errors,
             "warnings_count": warnings,
-            "target_dir": os.getcwd(),
+            "target_dir": target_dir,
             "dependencies": dep_list,
             "required_files": file_status,
+            "unknown_metadata_keys": unknown_meta_keys,
             "chapters_count": len(chapter_files),
             "chapters": [os.path.basename(c) for c in chapter_files],
             "citations": {
@@ -297,14 +414,13 @@ def main():
         print(json.dumps(result, indent=2))
         return 1 if errors > 0 else 0
 
-    # Skor Kesehatan
     print("  ========================================================")
     if errors == 0 and warnings == 0:
-        print(f"  {GREEN}{BOLD}STATUS: SEHAT SEMPURNA (100/100) - SIAP DIPUBLIKASIKAN!{NC}")
+        print(f"  {GREEN}{BOLD}STATUS: HEALTHY (100/100) - READY TO PUBLISH{NC}")
     elif errors == 0:
-        print(f"  {YELLOW}{BOLD}STATUS: SEHAT DENGAN CATATAN (95/100) - {warnings} Peringatan Terdeteksi{NC}")
+        print(f"  {YELLOW}{BOLD}STATUS: HEALTHY WITH WARNINGS (95/100) - {warnings} warnings detected{NC}")
     else:
-        print(f"  {RED}{BOLD}STATUS: DITEMUKAN MASALAH - {errors} Error, {warnings} Warning{NC}")
+        print(f"  {RED}{BOLD}STATUS: ISSUES FOUND - {errors} errors, {warnings} warnings{NC}")
     print("  ========================================================")
 
     return 1 if errors > 0 else 0
