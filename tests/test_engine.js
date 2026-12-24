@@ -1143,9 +1143,9 @@ async function runTests() {
     assert.strictEqual(runCli(["setup", "--help"], helpInitDir).status, 0);
     assert.strictEqual(runCli(["setup", "--unknown"], helpInitDir).status, 1);
 
-    assert.ok(uninstallMod.getClaudeDesktopConfigPath("/Users/a", "darwin").includes("Library/Application Support/Claude"));
+    assert.ok(uninstallMod.getClaudeDesktopConfigPath("/Users/a", "darwin").replace(/\\/g, "/").includes("Library/Application Support/Claude"));
     assert.ok(uninstallMod.getClaudeDesktopConfigPath("C:\\Users\\a", "win32", { APPDATA: "C:\\AppData" }).includes("AppData"));
-    assert.ok(uninstallMod.getClaudeDesktopConfigPath("/home/a", "linux").includes(".config/Claude"));
+    assert.ok(uninstallMod.getClaudeDesktopConfigPath("/home/a", "linux").replace(/\\/g, "/").includes(".config/Claude"));
 
     const trickyJsonc = [
       "{",
