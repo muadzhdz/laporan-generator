@@ -14,6 +14,7 @@
   <a href="#mcp-integration"><img src="https://img.shields.io/badge/MCP-Native%202.0-8A2BE2?style=flat-square&logo=anthropic" alt="MCP server" /></a>
   <a href="https://typst.app/"><img src="https://img.shields.io/badge/Typst-0.14%2B-239DAD?style=flat-square&logo=typst&logoColor=white" alt="Typst 0.14+" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/muadzhdz/nyerast?style=flat-square" alt="MIT License" /></a>
+  <a href="https://ko-fi.com/muadzhdz"><img src="https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white" alt="Support on Ko-fi" /></a>
 </p>
 
 **Nyerast** is a zero-dependency Node.js CLI and native **Model Context Protocol (MCP)** server for compiling modular Markdown manuscripts into publication-ready **PDF (Typst)** and **Microsoft Word (Pandoc + OpenXML DOCX)** from a single source of truth.
@@ -97,6 +98,15 @@ args = ["-y", "nyerast", "mcp"]
 - [Cross-Platform Testing Matrix](docs/testing-matrix.md) · [Troubleshooting](docs/troubleshooting.md)
 - [Migrating from `laporan-generator`](docs/migrations/from-laporan-generator.md) · [Changelog](CHANGELOG.md)
 - [npm Publishing](docs/npm-publishing.md) · [Contributing](CONTRIBUTING.md)
+
+## Support
+
+Nyerast is free and open-source. If it saved you time on a thesis, paper, or report, you can optionally buy me a coffee via [Ko-fi](https://ko-fi.com/muadzhdz) (international) or [Saweria](https://saweria.co/muadzhdz) (Indonesia — *dukungan opsional untuk pengguna di Indonesia juga tersedia melalui Saweria*).
+
+<p>
+  <a href="https://ko-fi.com/muadzhdz"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white" alt="Support on Ko-fi" /></a>
+  <a href="https://saweria.co/muadzhdz"><img src="https://img.shields.io/badge/Saweria-Traktir%20Kopi%20(ID)-FAAD14?style=flat-square" alt="Support on Saweria" /></a>
+</p>
 
 ## License
 
