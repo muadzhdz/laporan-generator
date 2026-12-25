@@ -16,7 +16,7 @@ Read documents progressively to keep a single source of truth:
 ## Technology Stack
 - **CLI & MCP Server**: Node.js 18+ (zero runtime npm dependencies; custom JSON-RPC 2.0 stdio server in `lib/mcp.js`).
 - **Build & Orchestration Engine**: Pure Node.js modules (`lib/build.js`, `lib/preset.js`, `lib/clean.js`, `lib/view.js`, `lib/watch.js`).
-- **Compilation Engines**: Pandoc 3.7+, Typst 0.15+, Lua (`templates/default/docx.lua`), and Python `xml.etree.ElementTree` OpenXML post-processors (`scripts/finalize-docx.py`, `scripts/docx-pagenum.py`).
+- **Compilation Engines**: Pandoc 3.7+, Typst 0.14+ (0.15+ recommended), Lua (`templates/default/docx.lua`), and Python `xml.etree.ElementTree` OpenXML post-processors (`scripts/finalize-docx.py`, `scripts/docx-pagenum.py`).
 - **Localization & Presets**: `locales/doc/{en,id}.yml` (`metadata.yml > preset > en`), `Document.{pdf,docx}` default outputs with validated `output_name`, and 18 presets (`presets/*.yml`).
 - **Utilities**: Python 3 standard library (`scripts/*.py`) and Nix flake (`flake.nix`).
 

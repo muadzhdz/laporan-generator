@@ -39,7 +39,7 @@ def resolve_version():
         if parent == current:
             break
         current = parent
-    return "0.1.0"
+    return "0.1.1"
 
 
 USER_AGENT = f"Nyerast/{resolve_version()} (https://github.com/muadzhdz/nyerast; mailto:contact@muadz.dev)"

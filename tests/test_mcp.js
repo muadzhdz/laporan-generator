@@ -74,8 +74,9 @@ async function runMcpTest() {
   assert.strictEqual(initRes.jsonrpc, "2.0");
   assert.strictEqual(initRes.result.protocolVersion, "2025-03-26");
   assert.ok(initRes.result.serverInfo);
+  const pkgVersion = JSON.parse(fs.readFileSync(path.join(__dirname, "../package.json"), "utf8")).version;
   assert.strictEqual(initRes.result.serverInfo.name, "nyerast");
-  assert.strictEqual(initRes.result.serverInfo.version, "0.1.0");
+  assert.strictEqual(initRes.result.serverInfo.version, pkgVersion);
 
   send({
     jsonrpc: "2.0",

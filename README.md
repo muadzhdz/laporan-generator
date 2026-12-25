@@ -12,7 +12,7 @@
   <a href="https://www.npmjs.com/package/nyerast"><img src="https://img.shields.io/npm/dw/nyerast?style=flat-square&label=downloads%2Fweek" alt="npm weekly downloads" /></a>
   <a href="https://github.com/muadzhdz/nyerast/releases"><img src="https://img.shields.io/github/v/release/muadzhdz/nyerast?style=flat-square&label=release" alt="Latest GitHub release" /></a>
   <a href="#mcp-integration"><img src="https://img.shields.io/badge/MCP-Native%202.0-8A2BE2?style=flat-square&logo=anthropic" alt="MCP server" /></a>
-  <a href="https://typst.app/"><img src="https://img.shields.io/badge/Typst-0.15%2B-239DAD?style=flat-square&logo=typst&logoColor=white" alt="Typst 0.15+" /></a>
+  <a href="https://typst.app/"><img src="https://img.shields.io/badge/Typst-0.14%2B-239DAD?style=flat-square&logo=typst&logoColor=white" alt="Typst 0.14+" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/muadzhdz/nyerast?style=flat-square" alt="MIT License" /></a>
 </p>
 
@@ -22,7 +22,7 @@ Built for researchers, graduate students, engineers, and AI coding agents across
 
 ## Highlights
 
-- **Dual-Engine Parity**: Compile `Document.pdf` (Typst 0.15+) and `Document.docx` (Pandoc 3.7+ + Lua filter + `ElementTree` OpenXML post-processor) with synchronized margins, dual Roman/Arabic page numbering, and automated TOC/LOF/LOT handling.
+- **Dual-Engine Parity**: Compile `Document.pdf` (Typst 0.14+, 0.15+ recommended) and `Document.docx` (Pandoc 3.7+ + Lua filter + `ElementTree` OpenXML post-processor) with synchronized margins, dual Roman/Arabic page numbering, and automated TOC/LOF/LOT handling.
 - **Multi-Language Output (`en` + `id`)**: English defaults (`locales/doc/en.yml`) with full Indonesian regional support (`locales/doc/id.yml`), automatically inherited by institutional presets or overridden via `lang` in `metadata.yml`.
 - **18 Built-In Presets**: 5 global English presets (`standard`, `academic-standard`, `thesis`, `ieee-paper`, `apa7-paper`) plus 13 Indonesian university & journal presets (`ui-skripsi`, `itb-ta`, `ugm-skripsi`, `its-skripsi`, `ipb-ppki`, `jurnal-uajy`, and more).
 - **Thin Workspaces + `--eject-template`**: `nyerast init` scaffolds only your content (`metadata.yml`, `cover.md`, `chapters/`, `references.bib`); customize layout internals only when you opt in via `--eject-template`.
@@ -31,7 +31,7 @@ Built for researchers, graduate students, engineers, and AI coding agents across
 
 ## Quickstart
 
-Install [Node.js 18+](https://nodejs.org/), Pandoc 3.7+, Typst 0.15+, Python 3, and ImageMagick (or use `nix develop` / `nyerast setup`):
+Install [Node.js 18+](https://nodejs.org/), Pandoc 3.7+, Typst 0.14+ (0.15+ recommended), Python 3, and ImageMagick (or use `nix develop` / `nyerast setup`):
 
 ```sh
 npm install -g nyerast
