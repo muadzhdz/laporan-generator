@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 
 if sys.platform == "win32":
@@ -22,6 +23,97 @@ YELLOW = "\033[1;33m"
 RED = "\033[0;31m"
 BOLD = "\033[1m"
 NC = "\033[0m"
+
+
+VERSION_CMD_TIMEOUT = 5
+
+VERSION_POLICIES = {
+    "typst": {
+        "min_version": (0, 14, 0),
+        "min_label": "0.14.0",
+        "hard_min_version": (0, 13, 0),
+        "hard_min_label": "0.13.0",
+        "recommended_label": "0.15+",
+        "upgrade_hint": "Upgrade Typst to 0.14+ (0.15+ recommended) via `nyerast setup` or https://typst.app/",
+    },
+    "pandoc": {
+        "min_version": (3, 7, 0),
+        "min_label": "3.7.0",
+        "hard_min_version": (3, 1, 2),
+        "hard_min_label": "3.1.2",
+        "recommended_label": None,
+        "upgrade_hint": "Upgrade Pandoc to 3.7+ via `nyerast setup` or https://pandoc.org/",
+    },
+}
+
+
+def parse_version_tuple(raw_text):
+    if not raw_text:
+        return None, None
+    match = re.search(r"(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?", raw_text)
+    if not match:
+        return None, None
+    parts = [int(p) for p in match.groups() if p is not None]
+    version_str = ".".join(str(p) for p in parts)
+    padded = tuple(parts + [0] * max(0, 3 - len(parts)))
+    return padded, version_str
+
+
+def get_tool_version(cmd, timeout=VERSION_CMD_TIMEOUT):
+    try:
+        proc = subprocess.run(
+            [cmd, "--version"],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        output = (proc.stdout or "") + "\n" + (proc.stderr or "")
+        first_line = next((ln.strip() for ln in output.splitlines() if ln.strip()), "")
+        _, version_str = parse_version_tuple(first_line)
+        return version_str
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+
+
+def evaluate_tool_version(cmd, version_str):
+    policy = VERSION_POLICIES.get(cmd)
+    if not policy:
+        return "ok", None, None
+
+    min_label = policy["min_label"]
+    if not version_str:
+        return (
+            "unknown",
+            min_label,
+            f"Could not detect version (minimum {min_label}). {policy['upgrade_hint']}",
+        )
+
+    parsed, _ = parse_version_tuple(version_str)
+    if parsed is None:
+        return (
+            "unknown",
+            min_label,
+            f"Unrecognized version '{version_str}' (minimum {min_label}). {policy['upgrade_hint']}",
+        )
+
+    if parsed < policy["hard_min_version"]:
+        return (
+            "error",
+            min_label,
+            f"Unsupported version (< {policy['hard_min_label']} hard minimum, compilation will fail). {policy['upgrade_hint']}",
+        )
+
+    if parsed < policy["min_version"]:
+        rec = policy.get("recommended_label")
+        rec_note = f" ({rec} recommended)" if rec and rec != f"{min_label}+" else ""
+        return (
+            "warn",
+            min_label,
+            f"Below minimum {min_label}{rec_note}. {policy['upgrade_hint']}",
+        )
+
+    return "ok", min_label, None
 
 
 def check_dependencies():
@@ -263,10 +355,43 @@ def main():
     for cmd, name, req, found in deps:
         if "ImageMagick" in name:
             continue
-        dep_list.append({"command": cmd, "name": name, "required": req, "found": found})
+        version = None
+        min_version = VERSION_POLICIES[cmd]["min_label"] if cmd in VERSION_POLICIES else None
+        version_status = None
+        version_message = None
+
+        if found:
+            if name == "Python 3 Runtime":
+                version = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+                min_version = "3.0.0"
+                version_status = "ok"
+            elif cmd in VERSION_POLICIES:
+                version = get_tool_version(cmd)
+                version_status, min_version, version_message = evaluate_tool_version(cmd, version)
+
+        entry = {
+            "command": cmd,
+            "name": name,
+            "required": req,
+            "found": found,
+            "version": version,
+            "min_version": min_version,
+        }
+        if version_status is not None:
+            entry["version_status"] = version_status
+        if version_message is not None:
+            entry["version_message"] = version_message
+        dep_list.append(entry)
+
         if not json_mode:
             if found:
-                print(f"    {GREEN}[OK]{NC} {name:<26}: Installed ({cmd})")
+                ver_label = f"{cmd} {version}" if version else cmd
+                if version_status == "error":
+                    print(f"    {RED}[FAIL]{NC} {name:<24}: Installed ({ver_label}) - {version_message}")
+                elif version_status in ("warn", "unknown"):
+                    print(f"    {YELLOW}[WARN]{NC} {name:<24}: Installed ({ver_label}) - {version_message}")
+                else:
+                    print(f"    {GREEN}[OK]{NC} {name:<26}: Installed ({ver_label})")
             else:
                 if req:
                     print(f"    {RED}[FAIL]{NC} {name:<24}: NOT FOUND (Required)")
@@ -274,8 +399,19 @@ def main():
                     print(f"    {YELLOW}[INFO]{NC} {name:<24}: Not found (Optional)")
         if not found and req:
             errors += 1
+        elif found and version_status == "error":
+            errors += 1
+        elif found and version_status in ("warn", "unknown"):
+            warnings += 1
 
-    dep_list.append({"command": "magick/convert", "name": "ImageMagick", "required": False, "found": has_im})
+    dep_list.append({
+        "command": "magick/convert",
+        "name": "ImageMagick",
+        "required": False,
+        "found": has_im,
+        "version": None,
+        "min_version": None,
+    })
     if not json_mode:
         if has_im:
             print(f"    {GREEN}[OK]{NC} {'ImageMagick':<26}: Installed")

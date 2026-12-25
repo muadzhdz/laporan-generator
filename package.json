@@ -1,6 +1,6 @@
 {
   "name": "nyerast",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Write in Markdown. Publish to Typst PDF & Word DOCX. Native MCP for AI agents.",
   "main": "bin/nyerast.js",
   "bin": {

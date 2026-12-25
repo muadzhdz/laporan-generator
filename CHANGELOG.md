@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-25
+
+### Fixed
+- **Typst 0.14 Compatibility (`templates/default/template.typ`)**: Converted variadic heading numbering arguments via `let nums = ns.pos()` before calling `.len()`, `.at(0)`, and spreading `..nums`, resolving `"type arguments has no method len"` failures on Typst 0.14.x while maintaining full compatibility with Typst 0.15+.
+- **Toolchain Version Validation (`scripts/report-doctor.py`)**: Parsed `typst --version` and `pandoc --version` with defensive subprocess timeouts, surfaced detected versions in CLI output and additive JSON fields (`version`, `min_version`, `version_status`), emitted actionable `[WARN]` messages with upgrade hints when below minimum versions, and raised `[FAIL]` errors when below hard compatibility floors (Typst `< 0.13.0`, Pandoc `< 3.1.2`).
+
+### Changed
+- **Minimum Supported Typst Version**: Lowered official minimum requirement to **Typst 0.14+** (with **0.15+ recommended** and kept as the installer/Docker default) across `README.md`, `AGENTS.md`, and `report-doctor.py`, backed by a Typst 0.14.2 compatibility smoke-test job in `.github/workflows/build.yml`.
+
 ## [0.1.0] - 2026-12-24
 
 > **Rebrand & Architectural Rebirth**: `laporan-generator` (`v1.0.0`–`v4.0.3`) is relaunched as **`nyerast`** (`v0.1.0`) — an English-first, multi-language, zero-dependency Node.js academic publishing engine with native MCP tools. See [docs/migrations/from-laporan-generator.md](https://github.com/muadzhdz/nyerast/blob/main/docs/migrations/from-laporan-generator.md) for upgrading existing `v4.x` workspaces.

@@ -292,7 +292,7 @@ async function runTests() {
 
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
     assert.strictEqual(pkg.name, "nyerast");
-    assert.strictEqual(pkg.version, "0.1.0");
+    assert.strictEqual(pkg.version, "0.1.1");
     assert.strictEqual(pkg.main, "bin/nyerast.js");
     assert.deepStrictEqual(pkg.bin, {
       nyerast: "bin/nyerast.js",
@@ -302,7 +302,7 @@ async function runTests() {
 
     const verRes = runCli(["--version"]);
     assert.strictEqual(verRes.status, 0);
-    assert.strictEqual(verRes.stdout.trim(), "0.1.0");
+    assert.strictEqual(verRes.stdout.trim(), pkg.version);
 
     const helpRes = runCli(["help"]);
     assert.strictEqual(helpRes.status, 0);
@@ -506,7 +506,7 @@ async function runTests() {
     // AC-5: Host sync, uninstall, setup, plugin manifest, completions, .agents/skills/nyerast
     const plugin = JSON.parse(fs.readFileSync(path.join(ROOT, ".claude-plugin/plugin.json"), "utf8"));
     assert.strictEqual(plugin.name, "nyerast");
-    assert.strictEqual(plugin.version, "0.1.0");
+    assert.strictEqual(plugin.version, pkg.version);
     assert.deepStrictEqual(plugin.skills, ["./.agents/skills/nyerast"]);
 
     assert.strictEqual(fs.existsSync(path.join(ROOT, ".agents/skills/nyerast/SKILL.md")), true);

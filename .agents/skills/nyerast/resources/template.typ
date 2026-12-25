@@ -74,16 +74,17 @@ $endif$
 }
 
 #set heading(numbering: (..ns) => {
-  if ns.len() == 1 {
+  let nums = ns.pos()
+  if nums.len() == 1 {
     if chapter-prefix != "" {
-      chapter-prefix + format-chapter-num(ns.at(0))
+      chapter-prefix + format-chapter-num(nums.at(0))
     } else {
-      format-chapter-num(ns.at(0))
+      format-chapter-num(nums.at(0))
     }
-  } else if ns.len() == 2 {
-    numbering("$if(heading_sub_dot)$1.1.$else$1.1$endif$", ..ns)
+  } else if nums.len() == 2 {
+    numbering("$if(heading_sub_dot)$1.1.$else$1.1$endif$", ..nums)
   } else {
-    numbering("$if(heading_subsub_dot)$1.1.1.$else$1.1.1$endif$", ..ns)
+    numbering("$if(heading_subsub_dot)$1.1.1.$else$1.1.1$endif$", ..nums)
   }
 })
 

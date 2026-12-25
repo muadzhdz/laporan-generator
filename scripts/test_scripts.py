@@ -332,6 +332,126 @@ class TestReportDoctor(unittest.TestCase):
         self.assertIn("dependencies", data)
         self.assertIn("required_files", data)
         self.assertIn("citations", data)
+        dep_by_cmd = {d["command"]: d for d in data["dependencies"]}
+        self.assertIn("version", dep_by_cmd["typst"])
+        self.assertEqual(dep_by_cmd["typst"]["min_version"], "0.14.0")
+        self.assertIn("version", dep_by_cmd["pandoc"])
+        self.assertEqual(dep_by_cmd["pandoc"]["min_version"], "3.7.0")
+
+    def test_parse_version_tuple(self):
+        self.assertEqual(report_doctor.parse_version_tuple("typst 0.14.2 (abcdef0)"), ((0, 14, 2), "0.14.2"))
+        self.assertEqual(report_doctor.parse_version_tuple("pandoc 3.7.0.2"), ((3, 7, 0, 2), "3.7.0.2"))
+        self.assertEqual(report_doctor.parse_version_tuple("pandoc 3.7"), ((3, 7, 0), "3.7"))
+        self.assertEqual(report_doctor.parse_version_tuple("no-version-here"), (None, None))
+        self.assertEqual(report_doctor.parse_version_tuple(""), (None, None))
+
+    def test_evaluate_tool_version_thresholds(self):
+        self.assertEqual(report_doctor.evaluate_tool_version("typst", "0.15.1")[0], "ok")
+        self.assertEqual(report_doctor.evaluate_tool_version("typst", "0.14.2")[0], "ok")
+        self.assertEqual(report_doctor.evaluate_tool_version("typst", "0.14.0")[0], "ok")
+
+        status, min_v, msg = report_doctor.evaluate_tool_version("typst", "0.13.1")
+        self.assertEqual(status, "warn")
+        self.assertEqual(min_v, "0.14.0")
+        self.assertIn("0.14.0", msg)
+        self.assertIn("nyerast setup", msg)
+
+        status, _, msg = report_doctor.evaluate_tool_version("typst", "0.12.0")
+        self.assertEqual(status, "error")
+        self.assertIn("0.13.0", msg)
+
+        status, _, _ = report_doctor.evaluate_tool_version("typst", None)
+        self.assertEqual(status, "unknown")
+
+        self.assertEqual(report_doctor.evaluate_tool_version("pandoc", "3.8.3")[0], "ok")
+        self.assertEqual(report_doctor.evaluate_tool_version("pandoc", "3.7.0.2")[0], "ok")
+
+        status, min_v, msg = report_doctor.evaluate_tool_version("pandoc", "3.6.4")
+        self.assertEqual(status, "warn")
+        self.assertEqual(min_v, "3.7.0")
+        self.assertIn("3.7.0", msg)
+
+        status, _, msg = report_doctor.evaluate_tool_version("pandoc", "3.1.1")
+        self.assertEqual(status, "error")
+        self.assertIn("3.1.2", msg)
+
+    def test_get_tool_version_handles_timeout_and_oserror(self):
+        with mock.patch.object(
+            report_doctor.subprocess,
+            "run",
+            side_effect=subprocess.TimeoutExpired(cmd=["typst", "--version"], timeout=5),
+        ):
+            self.assertIsNone(report_doctor.get_tool_version("typst"))
+
+        with mock.patch.object(
+            report_doctor.subprocess,
+            "run",
+            side_effect=OSError("binary not executable"),
+        ):
+            self.assertIsNone(report_doctor.get_tool_version("pandoc"))
+
+    def test_doctor_main_version_status_outcomes(self):
+        import io
+        from contextlib import redirect_stdout
+
+        tpl_dir = os.path.join(get_project_root(), "templates", "default")
+        fake_deps = [
+            ("pandoc", "Pandoc Document Engine", True, True),
+            ("typst", "Typst Typesetting Engine", True, True),
+            ("python3", "Python 3 Runtime", True, True),
+            ("magick", "ImageMagick 7", False, True),
+            ("convert", "ImageMagick 6", False, False),
+            ("pdftotext", "Poppler PDF Utils", False, True),
+            ("soffice", "LibreOffice", False, False),
+        ]
+
+        def run_doctor_with_versions(ver_map, extra_args=None):
+            args = ["report-doctor.py", tpl_dir] + (extra_args or [])
+            buf = io.StringIO()
+            with mock.patch.object(report_doctor, "check_dependencies", return_value=(fake_deps, True)), \
+                 mock.patch.object(report_doctor, "get_tool_version", side_effect=lambda cmd: ver_map.get(cmd)), \
+                 mock.patch.object(sys, "argv", args), \
+                 redirect_stdout(buf):
+                rc = report_doctor.main()
+            return rc, buf.getvalue()
+
+        rc_ok, out_ok = run_doctor_with_versions({"typst": "0.14.2", "pandoc": "3.8.3"}, ["--json"])
+        data_ok = json.loads(out_ok)
+        self.assertEqual(rc_ok, 0)
+        self.assertEqual(data_ok["status"], "HEALTHY")
+        self.assertEqual(data_ok["warnings_count"], 0)
+        self.assertEqual(data_ok["errors_count"], 0)
+        dep_ok = {d["command"]: d for d in data_ok["dependencies"]}
+        self.assertEqual(dep_ok["typst"]["version"], "0.14.2")
+        self.assertEqual(dep_ok["typst"]["min_version"], "0.14.0")
+        self.assertEqual(dep_ok["typst"]["version_status"], "ok")
+
+        rc_warn, out_warn = run_doctor_with_versions({"typst": "0.13.1", "pandoc": "3.8.3"}, ["--json"])
+        data_warn = json.loads(out_warn)
+        self.assertEqual(rc_warn, 0)
+        self.assertEqual(data_warn["status"], "WARNING")
+        self.assertEqual(data_warn["errors_count"], 0)
+        self.assertGreaterEqual(data_warn["warnings_count"], 1)
+
+        rc_err, out_err = run_doctor_with_versions({"typst": "0.12.0", "pandoc": "3.8.3"}, ["--json"])
+        data_err = json.loads(out_err)
+        self.assertEqual(rc_err, 1)
+        self.assertEqual(data_err["status"], "ERROR")
+        self.assertGreaterEqual(data_err["errors_count"], 1)
+
+        rc_cli, out_cli = run_doctor_with_versions({"typst": "0.13.1", "pandoc": "3.7.0.2"})
+        self.assertEqual(rc_cli, 0)
+        self.assertIn("typst 0.13.1", out_cli)
+        self.assertIn("pandoc 3.7.0.2", out_cli)
+        self.assertIn("[WARN]", out_cli)
+
+    def test_template_typ_uses_ns_pos_for_typst_014_compat(self):
+        tpl_path = os.path.join(get_project_root(), "templates", "default", "template.typ")
+        with open(tpl_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        self.assertIn("let nums = ns.pos()", content)
+        self.assertNotIn("ns.len()", content)
+        self.assertNotIn("ns.at(", content)
 
 
 class TestFrontMatterOptIn(unittest.TestCase):
