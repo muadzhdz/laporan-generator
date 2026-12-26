@@ -85,7 +85,8 @@ function showHelp() {
     --bib <file>            Use a custom BibTeX file for citation verification
     --offline               Verify citations from local DOI cache only (--cache <file>)
     -o <file>, --append     Target file and append mode for import
-    --docker, --nix         Container or Nix verification modes for setup
+    --docker                Build/setup inside the published Docker image (ghcr.io/muadzhdz/nyerast)
+    --nix                   Write a flake.nix into this project (setup --nix)
 
   EXAMPLES:
     nyerast init my-thesis --preset standard
@@ -172,10 +173,10 @@ switch (command) {
   case "docx": {
     const subArgs = args.slice(1);
     if (subArgs.includes("-h") || subArgs.includes("--help")) {
-      console.log("Usage: nyerast " + command + " [dir]");
+      console.log("Usage: nyerast " + command + " [dir] [--docker]");
       process.exit(0);
     }
-    const unknownFlag = subArgs.find((a) => a.startsWith("-"));
+    const unknownFlag = subArgs.find((a) => a.startsWith("-") && a !== "--docker");
     if (unknownFlag) {
       console.error("Unknown option for " + command + ": " + unknownFlag);
       process.exit(1);

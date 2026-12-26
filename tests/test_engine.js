@@ -292,7 +292,7 @@ async function runTests() {
 
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
     assert.strictEqual(pkg.name, "nyerast");
-    assert.strictEqual(pkg.version, "0.1.1");
+    assert.strictEqual(pkg.version, "0.1.2");
     assert.strictEqual(pkg.main, "bin/nyerast.js");
     assert.deepStrictEqual(pkg.bin, {
       nyerast: "bin/nyerast.js",
@@ -520,7 +520,12 @@ async function runTests() {
     }
 
     const dockerArgs = setupMod.buildDockerArgs("/workspace/demo");
-    assert.ok(dockerArgs.includes("muadzhdz/nyerast"));
+    assert.ok(dockerArgs.includes("ghcr.io/muadzhdz/nyerast"));
+    const buildDockerArgs = require("../lib/build").buildDockerArgs("/workspace/demo", "build");
+    assert.ok(buildDockerArgs.includes("ghcr.io/muadzhdz/nyerast"));
+    assert.ok(buildDockerArgs.join(" ").includes("/workspace/demo:/workspace"));
+    assert.strictEqual(fs.existsSync(path.join(ROOT, "templates/flake.nix")), true);
+    assert.ok(fs.readFileSync(path.join(ROOT, "templates/flake.nix"), "utf8").includes("pkgs.typst"));
     const setupSource = fs.readFileSync(path.join(ROOT, "lib/setup.js"), "utf8");
     assert.strictEqual(/laporan-generator|Menjalankan|gagal dijalankan/.test(setupSource), false);
     const setupSh = fs.readFileSync(path.join(ROOT, "scripts/setup-deps.sh"), "utf8");

@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-26
+
+### Added
+- **Docker Build (`nyerast build --docker`)**: Builds inside the published `ghcr.io/muadzhdz/nyerast` image with the project mounted, so Typst and Pandoc are not required on the host.
+- **Nix Flake Setup (`nyerast setup --nix`)**: Writes a ready-to-use `flake.nix` into the user's project (Typst, Pandoc, Python, Node), replacing the source-checkout-only verification that failed for npm installs.
+- **Published Container Image**: The release workflow builds and pushes `ghcr.io/muadzhdz/nyerast` (version tag and `latest`) on every release.
+
+### Changed
+- `nyerast setup --docker` now verifies the published GHCR image instead of an unpublished Docker Hub image.
+
 ## [0.1.1] - 2026-12-25
 
 ### Fixed

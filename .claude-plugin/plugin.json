@@ -1,6 +1,6 @@
 {
   "name": "nyerast",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Academic Document & Thesis Generator (Typst PDF + OpenXML DOCX) for AI Agents",
   "author": {
     "name": "Mu'adz Hudzaifah",
