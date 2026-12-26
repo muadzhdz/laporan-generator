@@ -194,3 +194,26 @@ jobs:
             release-assets/sample-jurnal-ieee-${{ github.ref_name }}.pdf
           draft: false
           prerelease: false
+
+  docker-image:
+    runs-on: ubuntu-latest
+    needs: [windows-validation, macos-validation, nix-validation]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/muadzhdz/nyerast:${{ github.ref_name }}
+            ghcr.io/muadzhdz/nyerast:latest
