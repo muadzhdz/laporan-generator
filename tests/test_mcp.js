@@ -950,7 +950,7 @@ function runHostSyncUninstallTests() {
       "--rm",
       "-v",
       "/tmp/doc:/workspace",
-      "muadzhdz/nyerast",
+      "ghcr.io/muadzhdz/nyerast",
       "sh",
       "-c",
       "typst --version && pandoc --version && python3 --version && node --version"
